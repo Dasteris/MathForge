@@ -10,6 +10,13 @@ button{padding:10px 14px;border-radius:10px;border:1px solid #5b79d4;background:
 button:hover{filter:brightness(1.08)}
 button:active{transform:translateY(1px)}
 .task{margin-top:20px;padding:15px;border:1px solid #444;border-radius:10px}
+.output-slot{min-height:320px}
+.task-skeleton{border-color:#2c3b66;background:#121b3a}
+.skeleton-line{height:11px;border-radius:6px;background:linear-gradient(90deg,#1c2748 25%,#2a3c6f 50%,#1c2748 75%);background-size:200% 100%;animation:skeletonPulse 1.2s ease-in-out infinite}
+.skeleton-line.h1{height:16px;width:45%;margin-bottom:14px}
+.skeleton-line.w90{width:90%;margin-bottom:10px}
+.skeleton-line.w75{width:75%;margin-bottom:10px}
+.skeleton-line.w60{width:60%;margin-bottom:10px}
 details{margin-top:10px}
 .task-title{font-size:1.03rem;font-weight:700;margin-bottom:8px}
 .math-block{margin:10px 0;overflow-x:auto}
@@ -63,6 +70,7 @@ details{margin-top:10px}
 .flow-next{padding:7px 10px;font-size:.85rem;min-width:auto}
 button:disabled{opacity:.68;cursor:not-allowed;transform:none;filter:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes skeletonPulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
 </style>
 <script>
 window.MathJax = {
@@ -133,7 +141,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
-  <div id="schoolOutput"></div>
+  <div id="schoolOutput" class="output-slot"></div>
 </section>
 
 <section class="tab-panel" id="tab-calc">
@@ -154,7 +162,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
-  <div id="calcOutput"></div>
+  <div id="calcOutput" class="output-slot"></div>
 </section>
 
 <section class="tab-panel" id="tab-linalg">
@@ -186,7 +194,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
-  <div id="linalgOutput"></div>
+  <div id="linalgOutput" class="output-slot"></div>
 </section>
 
 <script>
@@ -278,8 +286,28 @@ function setGenerating(tab, busy){
     }
 }
 
+function outputIdByTab(tab){
+    if(tab==="calc") return "calcOutput"
+    if(tab==="linalg") return "linalgOutput"
+    return "schoolOutput"
+}
+
+function renderTaskSkeleton(tab){
+    const output = document.getElementById(outputIdByTab(tab))
+    if(!output) return
+    output.innerHTML = `
+        <div class="task task-skeleton">
+            <div class="skeleton-line h1"></div>
+            <div class="skeleton-line w90"></div>
+            <div class="skeleton-line w75"></div>
+            <div class="skeleton-line w60"></div>
+        </div>
+    `
+}
+
 function runGeneration(tab, fn){
     if(State.generating[tab]) return
+    renderTaskSkeleton(tab)
     setGenerating(tab, true)
     setTimeout(()=>{
         try{
@@ -3445,8 +3473,13 @@ function renderTask(task){
     const checkButton = canCheck ? `
         <div class="answer-actions">
             <button onclick="checkSchoolAnswer()">Проверить себя</button>
+            <button onclick="generateSchoolSimilar()">Ещё похожая</button>
         </div>
-    ` : ""
+    ` : `
+        <div class="answer-actions">
+            <button onclick="generateSchoolSimilar()">Ещё похожая</button>
+        </div>
+    `
     const checkResult = canCheck ? `<div id="schoolCheckResult" class="check-result"></div>` : ""
     const constraintsBlock = (task.constraints && task.constraints.length)
         ? `<details><summary>ОДЗ / ограничения</summary>${constraints}</details>`
@@ -3491,6 +3524,7 @@ function renderCalcTask(task){
         ${answerForm}
         <div class="answer-actions">
             <button onclick="checkCalcAnswer()">Проверить себя</button>
+            <button onclick="generateCalcSimilar()">Ещё похожая</button>
         </div>
         <div class="help">Формат: число, десятичное число или дробь (например 3/2).</div>
         <div id="calcCheckResult" class="check-result"></div>
@@ -3518,6 +3552,7 @@ function renderLinalgTask(task){
         ${answerForm}
         <div class="answer-actions">
             <button onclick="checkLinalgAnswer()">Проверить себя</button>
+            <button onclick="generateLinalgSimilar()">Ещё похожая</button>
         </div>
         <div class="help">${U.escapeHtml(task.help || "Введите ответ в удобном формате.")}</div>
         <div id="linalgCheckResult" class="check-result"></div>
@@ -3527,8 +3562,23 @@ function renderLinalgTask(task){
     focusFirstAnswerInput("linalg")
 }
 
-function generateCalcCore(){
-    const topic = document.getElementById("calcTopic").value
+function detectCalcTopic(task){
+    const title = String(task && task.title ? task.title : "").toLowerCase()
+    if(title.includes("последовательности")) return "sequence"
+    if(title.includes("функции")) return "function"
+    return "auto"
+}
+
+function detectLinalgTopic(task){
+    const title = String(task && task.title ? task.title : "").toLowerCase()
+    if(title.includes("определитель")) return "det"
+    if(title.includes("матричное уравнение")) return "solve"
+    if(title.includes("обратную матрицу")) return "inverse"
+    return "auto"
+}
+
+function generateCalcCore(topicOverride=null){
+    const topic = topicOverride || document.getElementById("calcTopic").value
     const task = enrichCalcTask(CalcGen.generate(topic))
     State.currentCalcTask = task
     renderCalcTask(task)
@@ -3538,6 +3588,12 @@ function generateCalc(){
     runGeneration("calc", generateCalcCore)
 }
 
+function generateCalcSimilar(){
+    const selected = document.getElementById("calcTopic").value
+    const topic = selected==="auto" ? detectCalcTopic(State.currentCalcTask) : selected
+    runGeneration("calc", ()=>generateCalcCore(topic==="auto" ? selected : topic))
+}
+
 function checkCalcAnswer(){
     if(!State.currentCalcTask) return
     const raw = collectAnswerInput("calc", State.currentCalcTask.checkSpec)
@@ -3545,9 +3601,9 @@ function checkCalcAnswer(){
     setCheckResult("calcCheckResult", result)
 }
 
-function generateLinalgCore(){
-    const topic = document.getElementById("linalgTopic").value
-    const sizePref = document.getElementById("linalgSize").value
+function generateLinalgCore(topicOverride=null, sizeOverride=null){
+    const topic = topicOverride || document.getElementById("linalgTopic").value
+    const sizePref = sizeOverride || document.getElementById("linalgSize").value
     const task = enrichLinalgTask(LinalgGen.generate(topic, sizePref))
     State.currentLinalgTask = task
     renderLinalgTask(task)
@@ -3557,6 +3613,13 @@ function generateLinalg(){
     runGeneration("linalg", generateLinalgCore)
 }
 
+function generateLinalgSimilar(){
+    const selectedTopic = document.getElementById("linalgTopic").value
+    const selectedSize = document.getElementById("linalgSize").value
+    const topic = selectedTopic==="auto" ? detectLinalgTopic(State.currentLinalgTask) : selectedTopic
+    runGeneration("linalg", ()=>generateLinalgCore(topic==="auto" ? selectedTopic : topic, selectedSize))
+}
+
 function checkLinalgAnswer(){
     if(!State.currentLinalgTask) return
     const raw = collectAnswerInput("linalg", State.currentLinalgTask.checkSpec)
@@ -3564,9 +3627,9 @@ function checkLinalgAnswer(){
     setCheckResult("linalgCheckResult", result)
 }
 
-function generateSchoolCore(){
+function generateSchoolCore(options={}){
     const level = Number(document.getElementById("level").value)
-    const forcedType = document.getElementById("taskType").value
+    const forcedType = options.forcedTypeOverride || document.getElementById("taskType").value
     const mode = document.getElementById("genMode").value
     let task = null
     for(let attempt=0; attempt<18; attempt++){
@@ -3585,6 +3648,14 @@ function generateSchoolCore(){
 
 function generate(){
     runGeneration("school", generateSchoolCore)
+}
+
+function generateSchoolSimilar(){
+    const selectedType = document.getElementById("taskType").value
+    const sameType = selectedType==="auto"
+        ? (State.currentSchoolTask && State.currentSchoolTask.type ? State.currentSchoolTask.type : "auto")
+        : selectedType
+    runGeneration("school", ()=>generateSchoolCore({forcedTypeOverride:sameType}))
 }
 
 if(typeof window!=="undefined"){
