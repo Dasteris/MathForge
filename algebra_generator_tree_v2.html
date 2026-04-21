@@ -51,6 +51,9 @@ details{margin-top:10px}
 .matrix-grid{display:grid;gap:8px}
 .matrix-grid input{width:72px;padding:8px 6px;text-align:center;border-radius:8px;border:1px solid #4c5e90;background:#0f1632;color:#fff}
 .matrix-label{font-weight:700;color:#cfdaff;margin-right:6px}
+.matrix-text{margin-top:10px;width:min(740px,100%);min-height:74px;padding:9px 10px;border-radius:8px;border:1px solid #4c5e90;background:#0f1632;color:#fff;resize:vertical}
+.matrix-tools{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mini-btn{padding:7px 10px;font-size:.85rem;min-width:auto}
 .meta-note{margin-top:8px;color:#b8c0df;font-size:.92rem}
 button:disabled{opacity:.68;cursor:not-allowed;transform:none;filter:none}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -559,6 +562,11 @@ function buildAnswerInputsHtml(prefix, spec){
                 </div>
                 <span class="matrix-bracket">]</span>
             </div>
+            <textarea id="${prefix}__matrixText" class="matrix-text" placeholder="Можно вставить матрицу целиком: строки через ';' или новую строку, числа через пробел. Пример: 1 2 3; 4 5 6; 7 8 9"></textarea>
+            <div class="matrix-tools">
+                <button class="mini-btn" onclick="fillMatrixGridFromText('${prefix}', ${rows}, ${cols})">Заполнить из текста</button>
+                <button class="mini-btn" onclick="clearMatrixGrid('${prefix}', ${rows}, ${cols})">Очистить</button>
+            </div>
         </div>`
     }
 
@@ -586,14 +594,22 @@ function collectAnswerInput(prefix, spec){
     if(type==="matrix"){
         const rows = s.values.length
         const cols = s.values[0].length
+        const matrixTextEl = document.getElementById(`${prefix}__matrixText`)
+        const matrixText = matrixTextEl ? String(matrixTextEl.value || "").trim() : ""
+        let hasGridInput = false
         const out = []
         for(let r=0;r<rows;r++){
             const row = []
             for(let c=0;c<cols;c++){
                 const el = document.getElementById(`${prefix}__m_${r}_${c}`)
-                row.push(el ? String(el.value || "").trim() : "")
+                const cell = el ? String(el.value || "").trim() : ""
+                if(cell) hasGridInput = true
+                row.push(cell)
             }
             out.push(row.join(" "))
+        }
+        if(!hasGridInput && matrixText){
+            return matrixText
         }
         return out.join("; ")
     }
@@ -612,6 +628,49 @@ function collectAnswerInput(prefix, spec){
     }
     const el = document.getElementById(`${prefix}__t`)
     return el ? String(el.value || "").trim() : ""
+}
+
+function resultIdByPrefix(prefix){
+    if(prefix==="calc") return "calcCheckResult"
+    if(prefix==="linalg") return "linalgCheckResult"
+    return "schoolCheckResult"
+}
+
+function fillMatrixGridFromText(prefix, rows, cols){
+    const textEl = document.getElementById(`${prefix}__matrixText`)
+    const src = textEl ? String(textEl.value || "").trim() : ""
+    if(!src){
+        setCheckResult(resultIdByPrefix(prefix), {ok:false, message:"Сначала вставьте матрицу в текстовое поле."})
+        return
+    }
+    const parsed = parseMatrixDetailed(src, rows, cols)
+    if(!parsed.matrix){
+        setCheckResult(resultIdByPrefix(prefix), {ok:false, message:parsed.error || "Не удалось распознать матрицу."})
+        return
+    }
+    for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+            const el = document.getElementById(`${prefix}__m_${r}_${c}`)
+            if(el) el.value = U.fmtNum(parsed.matrix[r][c])
+        }
+    }
+    setCheckResult(resultIdByPrefix(prefix), {ok:true, message:"Матрица успешно перенесена в ячейки."})
+}
+
+function clearMatrixGrid(prefix, rows, cols){
+    for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+            const el = document.getElementById(`${prefix}__m_${r}_${c}`)
+            if(el) el.value = ""
+        }
+    }
+    const textEl = document.getElementById(`${prefix}__matrixText`)
+    if(textEl) textEl.value = ""
+    const resultEl = document.getElementById(resultIdByPrefix(prefix))
+    if(resultEl){
+        resultEl.className = "check-result"
+        resultEl.textContent = ""
+    }
 }
 
 function approxFraction(value, maxDen=512, tol=1e-10){
