@@ -1,0 +1,2648 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Генератор (дерево выражений v2)</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;background:#0f1220;color:#eee;padding:20px}
+select{padding:10px 12px;border-radius:10px;border:1px solid #3f5388;background:#121b3a;color:#eef}
+button{padding:10px 14px;border-radius:10px;border:1px solid #5b79d4;background:linear-gradient(180deg,#365dcf 0%,#2b4ead 100%);color:#f6f9ff;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(1px)}
+.task{margin-top:20px;padding:15px;border:1px solid #444;border-radius:10px}
+details{margin-top:10px}
+.task-title{font-size:1.03rem;font-weight:700;margin-bottom:8px}
+.math-block{margin:10px 0;overflow-x:auto}
+.math-line{margin:4px 0}
+.solution-step{margin:8px 0;line-height:1.45}
+.solution-gap{height:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.control-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0 12px}
+.control-item{display:flex;flex-direction:column;gap:6px;min-width:170px}
+.control-item span{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9fb4ff}
+.gen-btn{min-width:170px}
+.tab-btn{border:1px solid #445;cursor:pointer;background:#1a2040;color:#eef;padding:9px 13px;border-radius:10px}
+.tab-btn.active{background:#2a3561;border-color:#7aa2ff}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.answer-check{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.answer-check input{padding:10px;border-radius:8px;border:1px solid #465;background:#0f1632;color:#fff;min-width:260px}
+.check-result{margin-top:8px;font-weight:700}
+.check-ok{color:#6ee7a2}
+.check-bad{color:#ff7a7a}
+.help{color:#b8c0df;font-size:.92rem;margin-top:8px}
+.answer-form{margin-top:12px;padding:10px;border:1px solid #2a355e;border-radius:12px;background:rgba(20,28,58,.55)}
+.answer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.answer-item{display:flex;align-items:center;gap:8px;background:#121b3a;border:1px solid #31406a;border-radius:10px;padding:8px 10px}
+.answer-label{min-width:48px;color:#cfdaff;font-weight:700}
+.answer-item input{width:100%;padding:9px 10px;border-radius:8px;border:1px solid #4c5e90;background:#0f1632;color:#fff}
+.answer-actions{margin-top:10px;display:flex;gap:8px;align-items:center}
+.matrix-input-wrap{margin-top:10px;display:flex;align-items:center;gap:10px;overflow-x:auto;padding-bottom:4px}
+.matrix-bracket{font-size:2.15rem;line-height:1;color:#9ab0ff}
+.matrix-grid{display:grid;gap:8px}
+.matrix-grid input{width:72px;padding:8px 6px;text-align:center;border-radius:8px;border:1px solid #4c5e90;background:#0f1632;color:#fff}
+.matrix-label{font-weight:700;color:#cfdaff;margin-right:6px}
+.meta-note{margin-top:8px;color:#b8c0df;font-size:.92rem}
+</style>
+<script>
+window.MathJax = {
+    tex: {
+        inlineMath: [["\\(", "\\)"]],
+        displayMath: [["\\[", "\\]"]]
+    },
+    svg: {fontCache:"global"}
+}
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+
+<h1>Генератор задач (дерево выражений v2)</h1>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tabBtnSchool" onclick="switchTab('school')">Школьная матеша</button>
+  <button class="tab-btn" id="tabBtnCalc" onclick="switchTab('calc')">Матан</button>
+  <button class="tab-btn" id="tabBtnLinalg" onclick="switchTab('linalg')">Линал</button>
+</div>
+
+<section class="tab-panel active" id="tab-school">
+  <div class="control-bar">
+    <label class="control-item">
+      <span>Сложность</span>
+      <select id="level">
+      <option value="1">Лёгкий</option>
+      <option value="2">Средний</option>
+      <option value="3">Сложный</option>
+      <option value="4">Хард</option>
+      </select>
+    </label>
+
+    <label class="control-item">
+      <span>Тип задачи</span>
+      <select id="taskType">
+      <option value="auto">Авто тип</option>
+      <option value="equation">Уравнение</option>
+      <option value="inequality">Неравенство</option>
+      <option value="system">Система</option>
+      <option value="parameter">С параметром</option>
+      </select>
+    </label>
+
+    <label class="control-item">
+      <span>Режим генерации</span>
+      <select id="genMode">
+      <option value="safe">Safe</option>
+      <option value="balanced" selected>Balanced</option>
+      <option value="edgy">Edgy</option>
+      </select>
+    </label>
+
+    <button class="gen-btn" onclick="generate()">Сгенерировать</button>
+  </div>
+  <div id="schoolOutput"></div>
+</section>
+
+<section class="tab-panel" id="tab-calc">
+  <div class="control-bar">
+    <label class="control-item">
+      <span>Тема</span>
+      <select id="calcTopic">
+        <option value="auto">Авто тема</option>
+        <option value="sequence">Пределы последовательностей</option>
+        <option value="function">Пределы функций</option>
+      </select>
+    </label>
+    <button class="gen-btn" onclick="generateCalc()">Сгенерировать</button>
+  </div>
+  <div id="calcOutput"></div>
+</section>
+
+<section class="tab-panel" id="tab-linalg">
+  <div class="control-bar">
+    <label class="control-item">
+      <span>Тематика</span>
+      <select id="linalgTopic">
+        <option value="auto">Авто тема</option>
+        <option value="det">Определитель</option>
+        <option value="solve">Решение Ax=b</option>
+        <option value="inverse">Обратная матрица</option>
+      </select>
+    </label>
+    <label class="control-item">
+      <span>Размер матрицы</span>
+      <select id="linalgSize">
+        <option value="auto">Авто размер</option>
+        <option value="2">2x2</option>
+        <option value="3">3x3</option>
+        <option value="4">4x4</option>
+        <option value="5">5x5</option>
+      </select>
+    </label>
+    <button class="gen-btn" onclick="generateLinalg()">Сгенерировать</button>
+  </div>
+  <div id="linalgOutput"></div>
+</section>
+
+<script>
+const U = {
+    rand(a,b){return Math.floor(Math.random()*(b-a+1))+a},
+    chance(p){return Math.random()<p},
+    pick(arr){return arr[this.rand(0,arr.length-1)]},
+    clamp(v,a,b){return Math.max(a,Math.min(b,v))},
+    weighted(weights){
+        const entries = Object.entries(weights).filter(([,w])=>w>0)
+        if(!entries.length) return null
+        const total = entries.reduce((s,[,w])=>s+w,0)
+        let r = Math.random()*total
+        for(const [k,w] of entries){
+            r -= w
+            if(r<=0) return k
+        }
+        return entries[entries.length-1][0]
+    },
+    escapeHtml(s){
+        return String(s).replace(/[&<>"']/g, (m)=>({
+            "&":"&amp;",
+            "<":"&lt;",
+            ">":"&gt;",
+            "\"":"&quot;",
+            "'":"&#39;"
+        }[m]))
+    },
+    fmtNum(n){
+        if(Number.isInteger(n)) return String(n)
+        return Number(n.toFixed(3)).toString()
+    },
+    fmtSigned(n){
+        const abs = Math.abs(n)
+        return n>=0 ? `+ ${this.fmtNum(abs)}` : `- ${this.fmtNum(abs)}`
+    }
+}
+
+const State = {
+    currentSchoolTask:null,
+    currentCalcTask:null,
+    currentLinalgTask:null
+}
+
+function switchTab(tab){
+    const mapping = {
+        school:["tab-school","tabBtnSchool"],
+        calc:["tab-calc","tabBtnCalc"],
+        linalg:["tab-linalg","tabBtnLinalg"]
+    }
+    Object.values(mapping).forEach(([panelId, btnId])=>{
+        const panel = document.getElementById(panelId)
+        const btn = document.getElementById(btnId)
+        if(panel) panel.classList.remove("active")
+        if(btn) btn.classList.remove("active")
+    })
+    const picked = mapping[tab] || mapping.school
+    const panel = document.getElementById(picked[0])
+    const btn = document.getElementById(picked[1])
+    if(panel) panel.classList.add("active")
+    if(btn) btn.classList.add("active")
+}
+
+function normalizeTextAnswer(s){
+    return String(s || "")
+        .toLowerCase()
+        .replace(/−/g,"-")
+        .replace(/\s+/g,"")
+}
+
+function extractNumberTokens(raw){
+    return String(raw || "")
+        .match(/[-+]?\d+(?:[.,]\d+)?(?:\s*\/\s*[-+]?\d+(?:[.,]\d+)?)?/g) || []
+}
+
+function parseNumberToken(token){
+    const t = String(token || "").replace(/\s+/g,"").replace(",",".")
+    if(!t) return NaN
+    if(t.includes("/")){
+        const parts = t.split("/")
+        if(parts.length!==2) return NaN
+        const a = Number(parts[0])
+        const b = Number(parts[1])
+        if(!Number.isFinite(a) || !Number.isFinite(b) || b===0) return NaN
+        return a/b
+    }
+    return Number(t)
+}
+
+function near(a,b,tol=1e-6){
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a-b)<=tol
+}
+
+function parseVector(raw, n){
+    const tokens = extractNumberTokens(raw)
+    if(tokens.length!==n) return null
+    const values = tokens.map(parseNumberToken)
+    if(values.some((v)=>!Number.isFinite(v))) return null
+    return values
+}
+
+function parseMatrix(raw, rows, cols){
+    const src = String(raw || "").trim()
+    if(!src) return null
+    let rowStrings = src.split(/\n|;/).map((s)=>s.trim()).filter(Boolean)
+    if(rowStrings.length===1){
+        const flat = extractNumberTokens(rowStrings[0]).map(parseNumberToken)
+        if(flat.length===rows*cols && flat.every(Number.isFinite)){
+            const out = []
+            for(let r=0;r<rows;r++) out.push(flat.slice(r*cols,(r+1)*cols))
+            return out
+        }
+    }
+    if(rowStrings.length!==rows) return null
+    const matrix = []
+    for(const row of rowStrings){
+        const nums = extractNumberTokens(row).map(parseNumberToken)
+        if(nums.length!==cols || nums.some((v)=>!Number.isFinite(v))) return null
+        matrix.push(nums)
+    }
+    return matrix
+}
+
+function matrixToTex(m){
+    const rows = m.map((row)=>row.map((v)=>U.fmtNum(v)).join(" & ")).join("\\\\")
+    return `\\begin{pmatrix}${rows}\\end{pmatrix}`
+}
+
+function checkBySpec(spec, rawInput){
+    const input = String(rawInput || "").trim()
+    if(!input) return {ok:false, message:"Сначала введите ответ."}
+    if(!spec || spec.type==="none") return {ok:false, message:"Для этой задачи авто-проверка недоступна. Сверьтесь с решением ниже."}
+
+    if(spec.type==="number"){
+        const tokens = extractNumberTokens(input)
+        if(!tokens.length) return {ok:false, message:"Нужен числовой ответ (можно дробью, например 3/2)."}
+        const got = parseNumberToken(tokens[0])
+        if(!Number.isFinite(got)) return {ok:false, message:"Не удалось прочитать число."}
+        return near(got, spec.value, spec.tol || 1e-4)
+            ? {ok:true, message:"Верно!"}
+            : {ok:false, message:`Почти, но нет. Ожидалось: ${U.fmtNum(spec.value)}.`}
+    }
+
+    if(spec.type==="text"){
+        const ok = normalizeTextAnswer(input)===normalizeTextAnswer(spec.value)
+        return ok
+            ? {ok:true, message:"Верно!"}
+            : {ok:false, message:`Не совпало. Эталон: ${spec.value}`}
+    }
+
+    if(spec.type==="roots2"){
+        const vec = parseVector(input, 2)
+        if(!vec) return {ok:false, message:"Введите два числа, например: 1; -3"}
+        const got = [...vec].sort((a,b)=>a-b)
+        const exp = [...spec.values].sort((a,b)=>a-b)
+        const ok = near(got[0], exp[0], spec.tol || 1e-6) && near(got[1], exp[1], spec.tol || 1e-6)
+        return ok
+            ? {ok:true, message:"Верно!"}
+            : {ok:false, message:`Не совпало. Эталонные корни: ${exp.map(U.fmtNum).join(", ")}`}
+    }
+
+    if(spec.type==="vector"){
+        const vec = parseVector(input, spec.values.length)
+        if(!vec) return {ok:false, message:`Введите ${spec.values.length} числа, например: ${spec.values.map(U.fmtNum).join("; ")}`}
+        const ok = vec.every((v,i)=>near(v,spec.values[i], spec.tol || 1e-6))
+        return ok
+            ? {ok:true, message:"Верно!"}
+            : {ok:false, message:`Не совпало. Эталон: ${spec.values.map(U.fmtNum).join("; ")}`}
+    }
+
+    if(spec.type==="matrix"){
+        const mat = parseMatrix(input, spec.values.length, spec.values[0].length)
+        if(!mat) return {ok:false, message:`Введите матрицу ${spec.values.length}x${spec.values[0].length}. Формат: строки через ';', числа через пробел.`}
+        let ok = true
+        for(let r=0;r<spec.values.length;r++){
+            for(let c=0;c<spec.values[0].length;c++){
+                if(!near(mat[r][c], spec.values[r][c], spec.tol || 1e-6)) ok = false
+            }
+        }
+        return ok
+            ? {ok:true, message:"Верно!"}
+            : {ok:false, message:"Не совпало с эталонной матрицей."}
+    }
+
+    return {ok:false, message:"Неизвестный формат проверки."}
+}
+
+function setCheckResult(elementId, result){
+    const el = document.getElementById(elementId)
+    if(!el) return
+    el.className = `check-result ${result.ok ? "check-ok" : "check-bad"}`
+    el.textContent = result.message
+}
+
+function subscriptIndex(n){
+    const map = {"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉"}
+    return String(n).split("").map((ch)=>map[ch] || ch).join("")
+}
+
+function defaultVectorLabels(n){
+    if(n===2) return ["x", "y"]
+    const out = []
+    for(let i=0;i<n;i++) out.push(`x${subscriptIndex(i+1)}`)
+    return out
+}
+
+function buildAnswerInputsHtml(prefix, spec){
+    const s = spec || {type:"text"}
+    const type = s.type || "text"
+
+    const item = (label, inputId, placeholder="число") =>
+        `<div class="answer-item"><span class="answer-label">${U.escapeHtml(label)} =</span><input id="${inputId}" placeholder="${U.escapeHtml(placeholder)}"></div>`
+
+    if(type==="none"){
+        return `<div class="meta-note">Для этой задачи пока нет авто-проверки. Сверьтесь с решением и ответом ниже.</div>`
+    }
+
+    if(type==="matrix"){
+        const rows = s.values.length
+        const cols = s.values[0].length
+        const label = s.label || "A⁻¹"
+        let cells = ""
+        for(let r=0;r<rows;r++){
+            for(let c=0;c<cols;c++){
+                cells += `<input id="${prefix}__m_${r}_${c}" placeholder="${r+1},${c+1}">`
+            }
+        }
+        return `
+        <div class="answer-form">
+            <div class="matrix-input-wrap">
+                <span class="matrix-label">${U.escapeHtml(label)} =</span>
+                <span class="matrix-bracket">[</span>
+                <div class="matrix-grid" style="grid-template-columns: repeat(${cols}, minmax(72px, 90px));">
+                    ${cells}
+                </div>
+                <span class="matrix-bracket">]</span>
+            </div>
+        </div>`
+    }
+
+    if(type==="vector" || type==="roots2"){
+        const values = type==="roots2" ? [0,0] : s.values
+        const labels = s.labels || (type==="roots2" ? ["x₁","x₂"] : defaultVectorLabels(values.length))
+        let inputs = ""
+        for(let i=0;i<labels.length;i++){
+            inputs += item(labels[i], `${prefix}__v_${i}`, "число / дробь")
+        }
+        return `<div class="answer-form"><div class="answer-grid">${inputs}</div></div>`
+    }
+
+    if(type==="number"){
+        const label = s.label || "Ответ"
+        return `<div class="answer-form"><div class="answer-grid">${item(label, `${prefix}__n`, "число / дробь")}</div></div>`
+    }
+
+    return `<div class="answer-form"><div class="answer-grid">${item("Ответ", `${prefix}__t`, "свободный формат")}</div></div>`
+}
+
+function collectAnswerInput(prefix, spec){
+    const s = spec || {type:"text"}
+    const type = s.type || "text"
+    if(type==="matrix"){
+        const rows = s.values.length
+        const cols = s.values[0].length
+        const out = []
+        for(let r=0;r<rows;r++){
+            const row = []
+            for(let c=0;c<cols;c++){
+                const el = document.getElementById(`${prefix}__m_${r}_${c}`)
+                row.push(el ? String(el.value || "").trim() : "")
+            }
+            out.push(row.join(" "))
+        }
+        return out.join("; ")
+    }
+    if(type==="vector" || type==="roots2"){
+        const n = type==="roots2" ? 2 : s.values.length
+        const arr = []
+        for(let i=0;i<n;i++){
+            const el = document.getElementById(`${prefix}__v_${i}`)
+            arr.push(el ? String(el.value || "").trim() : "")
+        }
+        return arr.join("; ")
+    }
+    if(type==="number"){
+        const el = document.getElementById(`${prefix}__n`)
+        return el ? String(el.value || "").trim() : ""
+    }
+    const el = document.getElementById(`${prefix}__t`)
+    return el ? String(el.value || "").trim() : ""
+}
+
+function approxFraction(value, maxDen=512, tol=1e-10){
+    const val = Number(value)
+    if(!Number.isFinite(val)) return null
+    if(Number.isInteger(val)) return [val, 1]
+    const sign = val < 0 ? -1 : 1
+    const x = Math.abs(val)
+    let bestN = 0
+    let bestD = 1
+    let bestErr = Infinity
+    for(let d=1; d<=maxDen; d++){
+        const n = Math.round(x*d)
+        const err = Math.abs(n/d - x)
+        if(err < bestErr){
+            bestErr = err
+            bestN = n
+            bestD = d
+            if(err <= tol) break
+        }
+    }
+    const adaptiveTol = Math.max(tol, 1e-12*Math.max(1, x))
+    if(bestErr > adaptiveTol) return null
+    return [sign*bestN, bestD]
+}
+
+function gcdInt(a, b){
+    let x = Math.abs(Math.trunc(a))
+    let y = Math.abs(Math.trunc(b))
+    while(y!==0){
+        const t = x % y
+        x = y
+        y = t
+    }
+    return x || 1
+}
+
+function toFracTex(x, maxDen=8192, tol=1e-10){
+    const val = Number(x)
+    if(!Number.isFinite(val)) return "0"
+    const frac = approxFraction(val, maxDen, tol)
+    if(frac){
+        const [n, d] = frac
+        if(d===1) return String(n)
+        const absN = Math.abs(n)
+        return n<0 ? `-\\frac{${absN}}{${d}}` : `\\frac{${n}}{${d}}`
+    }
+    const rounded = Number(val.toFixed(6))
+    if(Number.isInteger(rounded)) return String(rounded)
+    const sign = rounded < 0 ? "-" : ""
+    const abs = Math.abs(rounded)
+    const str = abs.toFixed(6).replace(/0+$/,"").replace(/\.$/,"")
+    if(!str.includes(".")) return `${sign}${str}`
+    const parts = str.split(".")
+    const den = Math.pow(10, parts[1].length)
+    const num = Number(parts[0] + parts[1])
+    const g = gcdInt(num, den)
+    const n = num/g
+    const d = den/g
+    return `${sign}\\frac{${n}}{${d}}`
+}
+
+const AST = {
+    c(value){return {kind:"leaf", op:"const", args:[], data:{value}}},
+    v(name){return {kind:"leaf", op:"var", args:[], data:{name}}},
+    linear(varName,a,b){return {kind:"leaf", op:"linear", args:[], data:{varName,a,b}}},
+    quadratic(varName,a,b,c){return {kind:"leaf", op:"quadratic", args:[], data:{varName,a,b,c}}},
+    trig(fn,varName){return {kind:"leaf", op:"trig", args:[], data:{fn,varName}}},
+    unary(op,arg,data={}){return {kind:"unary", op, args:[arg], data}},
+    binary(op,left,right){return {kind:"binary", op, args:[left,right], data:{}}},
+    isConst(node){return node && node.kind==="leaf" && node.op==="const"},
+    constValue(node){return this.isConst(node) ? node.data.value : null}
+}
+
+const Profile = {
+    clone(p){
+        return {
+            ...p,
+            budget:[...p.budget],
+            targetComplexity:[...p.targetComplexity],
+            taskTypeWeights:{...p.taskTypeWeights},
+            familyWeights:{...p.familyWeights},
+            leafWeights:{...p.leafWeights},
+            unaryWeights:{...p.unaryWeights},
+            binaryWeights:{...p.binaryWeights}
+        }
+    },
+    applyMode(baseProfile, mode){
+        const p = this.clone(baseProfile)
+        if(mode==="safe"){
+            p.safeRate = U.clamp(p.safeRate + 0.12, 0.1, 0.99)
+            p.brokenRate = U.clamp(p.brokenRate * 0.45, 0.005, 0.5)
+            p.templateRate = U.clamp(p.templateRate + 0.18, 0.05, 0.95)
+            p.rightExprRate = U.clamp(p.rightExprRate - 0.18, 0.05, 0.95)
+            p.minInteresting = Math.max(5, p.minInteresting - 2)
+            p.maxDepth = Math.max(1, p.maxDepth - 1)
+            p.budget = [Math.max(6, p.budget[0] - 3), Math.max(8, p.budget[1] - 5)]
+            p.targetComplexity = [Math.max(6, p.targetComplexity[0] - 4), Math.max(10, p.targetComplexity[1] - 6)]
+            p.leafWeights.trig *= 0.35
+            p.unaryWeights.log *= 0.5
+            p.unaryWeights.exp *= 0.6
+            p.unaryWeights.abs *= 1.2
+            p.binaryWeights["/"] *= 0.35
+            p.binaryWeights["*"] *= 0.8
+            p.binaryWeights["+"] *= 1.15
+            p.binaryWeights["-"] *= 1.08
+            return p
+        }
+        if(mode==="edgy"){
+            p.safeRate = U.clamp(p.safeRate - 0.18, 0.1, 0.99)
+            p.brokenRate = U.clamp(p.brokenRate + 0.12, 0.005, 0.5)
+            p.templateRate = U.clamp(p.templateRate * 0.65, 0.05, 0.95)
+            p.rightExprRate = U.clamp(p.rightExprRate + 0.2, 0.05, 0.95)
+            p.minInteresting += 3
+            p.maxDepth = Math.min(6, p.maxDepth + 1)
+            p.budget = [p.budget[0] + 4, p.budget[1] + 8]
+            p.targetComplexity = [p.targetComplexity[0] + 5, p.targetComplexity[1] + 10]
+            p.leafWeights.trig *= 1.5
+            p.unaryWeights.sqrt *= 1.2
+            p.unaryWeights.log *= 1.4
+            p.unaryWeights.exp *= 1.3
+            p.binaryWeights["/"] *= 1.8
+            p.binaryWeights["*"] *= 1.25
+            p.binaryWeights["+"] *= 0.85
+            p.binaryWeights["-"] *= 0.9
+            return p
+        }
+        return p
+    },
+    get(level){
+        if(level===1){
+            return {
+                level,
+                maxDepth:2,
+                budget:[8,13],
+                targetComplexity:[8,16],
+                minInteresting:7,
+                brokenRate:0.06,
+                safeRate:0.9,
+                rightExprRate:0.2,
+                templateRate:0.8,
+                taskTypeWeights:{equation:0.78, inequality:0.2, system:0.02, parameter:0},
+                familyWeights:{leaf:0.58, unary:0.27, binary:0.15},
+                leafWeights:{const:0.1, linear:0.62, quadratic:0.28, trig:0},
+                unaryWeights:{abs:0.65, sqrt:0.25, log:0.06, exp:0.04},
+                binaryWeights:{"+":0.55, "-":0.37, "*":0.06, "/":0.02}
+            }
+        }
+        if(level===2){
+            return {
+                level,
+                maxDepth:3,
+                budget:[12,18],
+                targetComplexity:[14,24],
+                minInteresting:10,
+                brokenRate:0.08,
+                safeRate:0.84,
+                rightExprRate:0.36,
+                templateRate:0.68,
+                taskTypeWeights:{equation:0.62, inequality:0.25, system:0.09, parameter:0.04},
+                familyWeights:{leaf:0.46, unary:0.33, binary:0.21},
+                leafWeights:{const:0.12, linear:0.47, quadratic:0.36, trig:0.05},
+                unaryWeights:{abs:0.42, sqrt:0.28, log:0.18, exp:0.12},
+                binaryWeights:{"+":0.43, "-":0.31, "*":0.2, "/":0.06}
+            }
+        }
+        if(level===3){
+            return {
+                level,
+                maxDepth:4,
+                budget:[16,26],
+                targetComplexity:[22,36],
+                minInteresting:16,
+                brokenRate:0.1,
+                safeRate:0.75,
+                rightExprRate:0.55,
+                templateRate:0.5,
+                taskTypeWeights:{equation:0.48, inequality:0.25, system:0.2, parameter:0.07},
+                familyWeights:{leaf:0.35, unary:0.34, binary:0.31},
+                leafWeights:{const:0.14, linear:0.36, quadratic:0.32, trig:0.18},
+                unaryWeights:{abs:0.23, sqrt:0.27, log:0.28, exp:0.22},
+                binaryWeights:{"+":0.3, "-":0.24, "*":0.33, "/":0.13}
+            }
+        }
+        return {
+            level:4,
+            maxDepth:5,
+            budget:[24,38],
+            targetComplexity:[34,52],
+            minInteresting:24,
+            brokenRate:0.12,
+            safeRate:0.65,
+            rightExprRate:0.72,
+            templateRate:0.35,
+            taskTypeWeights:{equation:0.35, inequality:0.25, system:0.25, parameter:0.15},
+            familyWeights:{leaf:0.27, unary:0.33, binary:0.4},
+            leafWeights:{const:0.12, linear:0.3, quadratic:0.28, trig:0.3},
+            unaryWeights:{abs:0.14, sqrt:0.2, log:0.35, exp:0.31},
+            binaryWeights:{"+":0.2, "-":0.2, "*":0.4, "/":0.2}
+        }
+    }
+}
+
+const Print = {
+    texNumber(n){
+        return U.fmtNum(n)
+    },
+    relationTex(sign){
+        if(sign===">=") return "\\ge"
+        if(sign==="<=") return "\\le"
+        if(sign==="!=") return "\\ne"
+        return sign
+    },
+    leadingSign(text){
+        const t = String(text || "").trim()
+        if(t.startsWith("-")) return {sign:-1, body:t.slice(1).trimStart()}
+        if(t.startsWith("+")) return {sign:1, body:t.slice(1).trimStart()}
+        return {sign:1, body:t}
+    },
+    joinAddSub(left, op, right){
+        const rightInfo = this.leadingSign(right)
+        const rightBody = rightInfo.body || "0"
+        if(op==="+"){
+            const finalOp = rightInfo.sign<0 ? "-" : "+"
+            return `${left} ${finalOp} ${rightBody}`
+        }
+        const finalOp = rightInfo.sign<0 ? "+" : "-"
+        return `${left} ${finalOp} ${rightBody}`
+    },
+    prec(node){
+        if(node.kind==="binary"){
+            if(node.op==="+" || node.op==="-") return 1
+            if(node.op==="*" || node.op==="/") return 2
+        }
+        if(node.kind==="unary") return 3
+        return 4
+    },
+    tex(node,parentPrec=0,rightSide=false){
+        if(node.kind==="leaf"){
+            if(node.op==="const") return this.texNumber(node.data.value)
+            if(node.op==="var") return node.data.name
+            if(node.op==="linear"){
+                const {a,b,varName} = node.data
+                let out = ""
+                if(a===1) out = varName
+                else if(a===-1) out = `-${varName}`
+                else out = `${this.texNumber(a)}${varName}`
+                if(b>0) out += `+${this.texNumber(b)}`
+                else if(b<0) out += `-${this.texNumber(Math.abs(b))}`
+                return out
+            }
+            if(node.op==="quadratic"){
+                const {a,b,c,varName} = node.data
+                let out = ""
+                if(a===1) out = `${varName}^2`
+                else if(a===-1) out = `-${varName}^2`
+                else out = `${this.texNumber(a)}${varName}^2`
+                if(b!==0){
+                    const bAbs = Math.abs(b)
+                    const bText = bAbs===1 ? "" : this.texNumber(bAbs)
+                    out += b>0 ? `+${bText}${varName}` : `-${bText}${varName}`
+                }
+                if(c!==0){
+                    out += c>0 ? `+${this.texNumber(c)}` : `-${this.texNumber(Math.abs(c))}`
+                }
+                return out
+            }
+            if(node.op==="trig"){
+                return `\\${node.data.fn}\\left(${node.data.varName}\\right)`
+            }
+        }
+        if(node.kind==="unary"){
+            const arg = this.tex(node.args[0], 0, false)
+            if(node.op==="sqrt") return `\\sqrt{${arg}}`
+            if(node.op==="abs") return `\\left|${arg}\\right|`
+            if(node.op==="log") return `\\log_{${node.data.base}}\\left(${arg}\\right)`
+            if(node.op==="exp") return `${node.data.base}^{${arg}}`
+        }
+        if(node.kind==="binary" && node.op==="/"){
+            return `\\frac{${this.tex(node.args[0], 0, false)}}{${this.tex(node.args[1], 0, false)}}`
+        }
+        const p = this.prec(node)
+        const left = this.tex(node.args[0], p, false)
+        const right = this.tex(node.args[1], p, true)
+        let body = ""
+        if(node.op==="+" || node.op==="-" ){
+            body = this.joinAddSub(left, node.op, right)
+        }else{
+            const op = node.op==="*" ? "\\cdot" : node.op
+            body = `${left} ${op} ${right}`
+        }
+        const needParens = p < parentPrec || (rightSide && (node.op==="-" || node.op==="/") && p<=parentPrec)
+        return needParens ? `\\left(${body}\\right)` : body
+    },
+    expr(node,parentPrec=0,rightSide=false){
+        if(node.kind==="leaf"){
+            if(node.op==="const") return U.fmtNum(node.data.value)
+            if(node.op==="var") return node.data.name
+            if(node.op==="linear"){
+                const {a,b,varName} = node.data
+                const aText = a===1 ? "" : a===-1 ? "-" : U.fmtNum(a)
+                if(b===0) return `${aText}${varName}`
+                return `${aText}${varName} ${U.fmtSigned(b)}`
+            }
+            if(node.op==="quadratic"){
+                const {a,b,c,varName} = node.data
+                const aText = a===1 ? "" : a===-1 ? "-" : U.fmtNum(a)
+                let out = `${aText}${varName}²`
+                if(b!==0){
+                    const bAbs = Math.abs(b)
+                    const bText = bAbs===1 ? "" : U.fmtNum(bAbs)
+                    out += b>0 ? ` + ${bText}${varName}` : ` - ${bText}${varName}`
+                }
+                if(c!==0) out += ` ${U.fmtSigned(c)}`
+                return out
+            }
+            if(node.op==="trig"){
+                return `${node.data.fn} ${node.data.varName}`
+            }
+        }
+        if(node.kind==="unary"){
+            const arg = this.expr(node.args[0], 3, false)
+            if(node.op==="sqrt") return `√(${arg})`
+            if(node.op==="abs") return `|${arg}|`
+            if(node.op==="log") return `log_${node.data.base}(${arg})`
+            if(node.op==="exp") return `${node.data.base}^(${arg})`
+        }
+        const p = this.prec(node)
+        const left = this.expr(node.args[0], p, false)
+        const right = this.expr(node.args[1], p, true)
+        let body = ""
+        if(node.op==="+" || node.op==="-" ){
+            body = this.joinAddSub(left, node.op, right)
+        }else{
+            body = `${left} ${node.op} ${right}`
+        }
+        const needParens = p < parentPrec || (rightSide && (node.op==="-" || node.op==="/") && p<=parentPrec)
+        return needParens ? `(${body})` : body
+    }
+}
+
+const Analyze = {
+    cache:new WeakMap(),
+    eval(node, env){
+        if(node.kind==="leaf"){
+            if(node.op==="const") return node.data.value
+            if(node.op==="var") return env[node.data.name]
+            if(node.op==="linear"){
+                const v = env[node.data.varName]
+                return node.data.a*v + node.data.b
+            }
+            if(node.op==="quadratic"){
+                const v = env[node.data.varName]
+                return node.data.a*v*v + node.data.b*v + node.data.c
+            }
+            if(node.op==="trig"){
+                const v = env[node.data.varName]
+                return node.data.fn==="sin" ? Math.sin(v) : Math.cos(v)
+            }
+        }
+        if(node.kind==="unary"){
+            const x = this.eval(node.args[0], env)
+            if(!Number.isFinite(x)) return NaN
+            if(node.op==="sqrt") return x<0 ? NaN : Math.sqrt(x)
+            if(node.op==="abs") return Math.abs(x)
+            if(node.op==="log"){
+                const base = node.data.base
+                if(x<=0 || base<=0 || base===1) return NaN
+                return Math.log(x)/Math.log(base)
+            }
+            if(node.op==="exp"){
+                const base = node.data.base
+                if(base<=0 || base===1) return NaN
+                return Math.pow(base, x)
+            }
+        }
+        const a = this.eval(node.args[0], env)
+        const b = this.eval(node.args[1], env)
+        if(!Number.isFinite(a) || !Number.isFinite(b)) return NaN
+        if(node.op==="+") return a+b
+        if(node.op==="-") return a-b
+        if(node.op==="*") return a*b
+        if(node.op==="/") return b===0 ? NaN : a/b
+        return NaN
+    },
+    collectVars(node, set=new Set()){
+        if(node.kind==="leaf"){
+            if(node.op==="var") set.add(node.data.name)
+            if(node.op==="linear" || node.op==="quadratic" || node.op==="trig") set.add(node.data.varName)
+        }
+        for(const child of node.args||[]) this.collectVars(child, set)
+        return set
+    },
+    sampleEnvs(vars){
+        const map = {
+            x:[-3,-2,-1,0,1,2,3],
+            y:[-2,-1,0,1,2],
+            a:[-3,-1,0,1,3]
+        }
+        const names = Array.from(vars)
+        if(!names.length) return [{}]
+        let envs = [{}]
+        for(const name of names){
+            const values = map[name] || [-2,-1,0,1,2]
+            const next = []
+            for(const env of envs){
+                for(const v of values){
+                    const copy = {...env}
+                    copy[name] = v
+                    next.push(copy)
+                    if(next.length>36) break
+                }
+                if(next.length>36) break
+            }
+            envs = next
+        }
+        return envs
+    },
+    countNodes(node){
+        let c = 1
+        for(const child of node.args||[]) c += this.countNodes(child)
+        return c
+    },
+    collectFeatures(node, set=new Set()){
+        if(node.kind==="unary"){
+            if(node.op==="log") set.add("log")
+            if(node.op==="sqrt") set.add("sqrt")
+            if(node.op==="exp") set.add("exp")
+            if(node.op==="abs") set.add("abs")
+        }
+        if(node.kind==="binary"){
+            if(node.op==="/") set.add("division")
+            if(node.op==="*") set.add("multiplication")
+        }
+        if(node.kind==="leaf" && node.op==="trig") set.add("trig")
+        for(const child of node.args||[]) this.collectFeatures(child, set)
+        return set
+    },
+    complexity(node){
+        if(node.kind==="leaf"){
+            if(node.op==="const" || node.op==="var") return 1
+            if(node.op==="linear") return 2
+            if(node.op==="quadratic") return 3
+            if(node.op==="trig") return 4
+        }
+        const child = node.args.reduce((s,ch)=>s+this.complexity(ch),0)
+        if(node.kind==="unary"){
+            const cost = {abs:2,sqrt:4,log:5,exp:4}[node.op] || 2
+            return child + cost
+        }
+        const cost = {"+":1,"-":1,"*":2,"/":3}[node.op] || 1
+        return child + cost
+    },
+    collectConstraints(node, out=[]){
+        if(node.kind==="unary"){
+            const argText = Print.tex(node.args[0])
+            if(node.op==="sqrt") out.push(`${argText} \\ge 0`)
+            if(node.op==="log"){
+                out.push(`${argText} > 0`)
+                out.push(`${node.data.base} > 0,\\ ${node.data.base} \\ne 1`)
+            }
+        }
+        if(node.kind==="binary" && node.op==="/"){
+            out.push(`${Print.tex(node.args[1])} \\ne 0`)
+        }
+        for(const child of node.args||[]) this.collectConstraints(child, out)
+        return out
+    },
+    inferSign(values){
+        const eps = 1e-9
+        let canNeg = false, canZero = false, canPos = false
+        for(const v of values){
+            if(v < -eps) canNeg = true
+            else if(v > eps) canPos = true
+            else canZero = true
+        }
+        return {canNeg, canZero, canPos}
+    },
+    expr(node){
+        if(this.cache.has(node)) return this.cache.get(node)
+        const vars = this.collectVars(node)
+        const envs = this.sampleEnvs(vars)
+        const values = []
+        let valid = 0
+        for(const env of envs){
+            const val = this.eval(node, env)
+            if(Number.isFinite(val)){
+                valid += 1
+                values.push(val)
+            }
+        }
+        const total = envs.length
+        const domainRatio = total ? valid/total : 1
+        const constraints = this.collectConstraints(node)
+        const features = Array.from(this.collectFeatures(node))
+        const risk = U.clamp((1-domainRatio) + (features.includes("log")?0.08:0) + (features.includes("division")?0.08:0), 0, 1)
+        const meta = {
+            domainConstraints: constraints,
+            domainRatio,
+            sign: this.inferSign(values),
+            complexity: this.complexity(node),
+            features,
+            risk,
+            nodeCount: this.countNodes(node),
+            invalid: valid===0,
+            vars: Array.from(vars)
+        }
+        this.cache.set(node, meta)
+        return meta
+    }
+}
+
+const ExprGen = {
+    nonZero(max=5){
+        let v = 0
+        while(v===0) v = U.rand(-max,max)
+        return v
+    },
+    leaf(profile, ctx){
+        const weights = {...profile.leafWeights}
+        if(ctx.vars && !ctx.vars.includes("x")){
+            if(weights.trig) weights.trig *= 0.25
+        }
+        const t = U.weighted(weights) || "linear"
+        const varName = U.pick(ctx.vars || ["x"])
+        if(t==="const") return AST.c(U.rand(-7,7))
+        if(t==="linear") return AST.linear(varName, this.nonZero(5), U.rand(-8,8))
+        if(t==="quadratic") return AST.quadratic(varName, this.nonZero(3), U.rand(-7,7), U.rand(-8,8))
+        return AST.trig(U.chance(0.5) ? "sin" : "cos", varName)
+    },
+    makePositive(node, strict){
+        if(strict){
+            return AST.binary("+", AST.unary("abs", node), AST.c(U.rand(1,4)))
+        }
+        return AST.unary("abs", node)
+    },
+    splitBudget(budget){
+        const left = U.rand(2, Math.max(2, budget-2))
+        return [left, Math.max(2, budget-left)]
+    },
+    expr(profile, ctx, budget, depth=0){
+        if(depth>=profile.maxDepth || budget<=2) return this.leaf(profile, ctx)
+        const family = U.weighted(profile.familyWeights) || "leaf"
+        if(family==="leaf") return this.leaf(profile, ctx)
+
+        if(family==="unary"){
+            const op = U.weighted(profile.unaryWeights) || "abs"
+            const child = this.expr(profile, ctx, Math.max(2,budget-2), depth+1)
+            if(op==="sqrt"){
+                const arg = U.chance(profile.safeRate) ? this.makePositive(child,false) : child
+                return AST.unary("sqrt", arg)
+            }
+            if(op==="log"){
+                const arg = U.chance(profile.safeRate) ? this.makePositive(child,true) : child
+                return AST.unary("log", arg, {base:U.pick([2,3,5,10])})
+            }
+            if(op==="exp"){
+                return AST.unary("exp", child, {base:U.pick([2,3,5])})
+            }
+            return AST.unary("abs", child)
+        }
+
+        const op = U.weighted(profile.binaryWeights) || "+"
+        const [b1,b2] = this.splitBudget(Math.max(4,budget))
+        const left = this.expr(profile, ctx, b1, depth+1)
+        let right = this.expr(profile, ctx, b2, depth+1)
+        if(op==="/" && U.chance(profile.safeRate)) right = this.makePositive(right,true)
+        return AST.binary(op, left, right)
+    },
+    goodExpr(profile, ctx){
+        const [minT,maxT] = profile.targetComplexity
+        let best = null
+        let bestScore = Infinity
+        for(let i=0;i<30;i++){
+            const budget = U.rand(profile.budget[0], profile.budget[1])
+            const expr = this.expr(profile, ctx, budget, 0)
+            const meta = Analyze.expr(expr)
+            const scoreGap = Math.min(Math.abs(meta.complexity-minT), Math.abs(meta.complexity-maxT))
+            const tooTrivial = meta.complexity < profile.minInteresting || meta.nodeCount<2
+            const brokenHard = meta.domainRatio < 0.3 && !U.chance(profile.brokenRate)
+            if(!tooTrivial && !brokenHard && meta.complexity>=minT && meta.complexity<=maxT) return {expr,meta}
+            if(scoreGap<bestScore){
+                bestScore = scoreGap
+                best = {expr,meta}
+            }
+        }
+        return best
+    },
+    linear2(a,b,c){
+        return AST.binary("+", AST.binary("+", AST.binary("*", AST.c(a), AST.v("x")), AST.binary("*", AST.c(b), AST.v("y"))), AST.c(c))
+    }
+}
+
+const Templates = {
+    equationQuadratic(){
+        const r1 = U.rand(-5,5)
+        let r2 = U.rand(-5,5)
+        if(r2===r1) r2 += 1
+        const b = -(r1+r2)
+        const c = r1*r2
+        return {
+            type:"equation",
+            template:"quadratic",
+            left: AST.quadratic("x",1,b,c),
+            right: AST.c(0),
+            hint:"Свести к квадратному уравнению и найти корни.",
+            idea:"Разложение на множители или дискриминант.",
+            solutionLines:[
+                `${Print.expr(AST.quadratic("x",1,b,c))} = 0`,
+                "",
+                "Находим корни квадратного уравнения.",
+                `Корни: x₁ = ${r1}, x₂ = ${r2}.`
+            ],
+            answer:`x = ${r1}, ${r2}`
+        }
+    },
+    equationLog(){
+        const base = U.pick([2,3,5])
+        const m = ExprGen.nonZero(4)
+        const n = U.rand(-6,6)
+        const p = U.rand(0,3)
+        const rhs = Math.pow(base,p)
+        const x = (rhs - n)/m
+        const left = AST.unary("log", AST.linear("x", m, n), {base})
+        const right = AST.c(p)
+        const canExact = Number.isInteger(x)
+        return {
+            type:"equation",
+            template:"log_power",
+            left, right,
+            hint:"Использовать определение логарифма и ОДЗ аргумента.",
+            idea:`Перейти к уравнению ${m}x ${U.fmtSigned(n)} = ${rhs}.`,
+            solutionLines:[
+                `ОДЗ: ${m}x ${U.fmtSigned(n)} > 0.`,
+                "",
+                `log_${base}(${m}x ${U.fmtSigned(n)}) = ${p} => ${m}x ${U.fmtSigned(n)} = ${rhs}.`,
+                "",
+                `x = (${rhs} ${n>=0?`- ${n}`:`+ ${Math.abs(n)}`}) / ${m} = ${canExact?x:U.fmtNum(x)}.`,
+                "",
+                "Проверка по ОДЗ выполнена."
+            ],
+            answer:`x = ${canExact?x:U.fmtNum(x)}`
+        }
+    },
+    equationExpSub(){
+        const base = U.pick([2,3,5])
+        let k1 = U.rand(0,3)
+        let k2 = U.rand(0,3)
+        if(k1===k2) k2 = (k2+1)%4
+        const t1 = Math.pow(base,k1)
+        const t2 = Math.pow(base,k2)
+        const s = t1+t2
+        const p = t1*t2
+        const left = AST.binary("+",
+            AST.binary("-",
+                AST.unary("exp", AST.binary("*", AST.c(2), AST.v("x")), {base}),
+                AST.binary("*", AST.c(s), AST.unary("exp", AST.v("x"), {base}))
+            ),
+            AST.c(p)
+        )
+        return {
+            type:"equation",
+            template:"exp_sub",
+            left,
+            right: AST.c(0),
+            hint:"Замена t = a^x (t > 0).",
+            idea:"Получается квадратное уравнение относительно t.",
+            solutionLines:[
+                `Пусть t = ${base}^x, t > 0.`,
+                "",
+                `Тогда ${base}^{2x} - ${s}${base}^x + ${p} = 0 => t² - ${s}t + ${p} = 0.`,
+                "",
+                "Находим корни квадратного уравнения по переменной t.",
+                `t₁ = ${t1}, t₂ = ${t2}.`,
+                "",
+                `${base}^x = ${t1} => x = ${k1}; ${base}^x = ${t2} => x = ${k2}.`
+            ],
+            answer:`x = ${k1}, ${k2}`
+        }
+    },
+    inequalityLinear(){
+        const m = ExprGen.nonZero(6)
+        const n = U.rand(-8,8)
+        const k = U.rand(-6,6)
+        const sign = U.pick([">","<",">=","<="])
+        let threshold = (k-n)/m
+        let cmp = sign
+        if(m<0){
+            if(sign===">") cmp="<"
+            else if(sign==="<") cmp=">"
+            else if(sign===">=") cmp="<="
+            else cmp=">="
+        }
+        return {
+            type:"inequality",
+            template:"linear_ineq",
+            left: AST.linear("x",m,n),
+            right: AST.c(k),
+            sign,
+            hint:"Перенести константы, разделить на коэффициент при x.",
+            idea:"При делении на отрицательное число знак меняется.",
+            solutionLines:[
+                `${m}x ${U.fmtSigned(n)} ${sign} ${k}`,
+                `${m}x ${sign} ${k-n}`,
+                `x ${cmp} ${U.fmtNum(threshold)}`
+            ],
+            answer:`x ${cmp} ${U.fmtNum(threshold)}`
+        }
+    },
+    inequalityQuadratic(){
+        let r1 = U.rand(-5,4)
+        let r2 = U.rand(r1+1,6)
+        const sign = U.pick([">=","<="])
+        const left = AST.binary("*", AST.linear("x",1,-r1), AST.linear("x",1,-r2))
+        return {
+            type:"inequality",
+            template:"quad_ineq",
+            left,
+            right: AST.c(0),
+            sign,
+            hint:"Нули множителей и метод интервалов.",
+            idea:"Построить числовую прямую с точками r₁, r₂.",
+            solutionLines:[
+                `(${Print.expr(AST.linear("x",1,-r1))})(${Print.expr(AST.linear("x",1,-r2))}) ${sign} 0`,
+                `Критические точки: x = ${r1}, x = ${r2}.`,
+                sign===">="
+                    ? `Ответ: (-∞; ${r1}] U [${r2}; +∞).`
+                    : `Ответ: [${r1}; ${r2}].`
+            ],
+            answer: sign===">="
+                ? `x ∈ (-∞; ${r1}] U [${r2}; +∞)`
+                : `x ∈ [${r1}; ${r2}]`
+        }
+    },
+    linearSystem(){
+        let a1 = ExprGen.nonZero(5), b1 = ExprGen.nonZero(5), a2 = ExprGen.nonZero(5), b2 = ExprGen.nonZero(5)
+        while(a1*b2-a2*b1===0){
+            a2 = ExprGen.nonZero(5)
+            b2 = ExprGen.nonZero(5)
+        }
+        const x0 = U.rand(-4,4), y0 = U.rand(-4,4)
+        const c1 = a1*x0 + b1*y0
+        const c2 = a2*x0 + b2*y0
+        return {
+            type:"system",
+            template:"linear_system",
+            equations:[
+                {left:ExprGen.linear2(a1,b1,0), right:AST.c(c1)},
+                {left:ExprGen.linear2(a2,b2,0), right:AST.c(c2)}
+            ],
+            hint:"Решить систему методом подстановки или Крамера.",
+            idea:"Определитель не равен нулю, значит решение единственно.",
+            solutionLines:[
+                `Определитель: Δ = ${a1}*${b2} - ${a2}*${b1} = ${a1*b2-a2*b1} != 0.`,
+                `x = ${x0}, y = ${y0}.`
+            ],
+            answer:`(x, y) = (${x0}, ${y0})`
+        }
+    },
+    parameterDiscriminant(){
+        const p = U.pick([1,2,3,4])
+        const k = p*p
+        const mode = U.pick(["two","none"])
+        const ask = mode==="two" ? "два различных действительных корня" : "не имеет действительных корней"
+        const cond = mode==="two" ? `a² - ${4*k} > 0` : `a² - ${4*k} < 0`
+        const ans = mode==="two" ? `a < -${2*p} или a > ${2*p}` : `-${2*p} < a < ${2*p}`
+        return {
+            type:"parameter",
+            template:"disc_param",
+            statementTitle:`Найдите все значения параметра a, при которых уравнение имеет ${ask}:`,
+            statementTex:`x^2 + ax + ${k} = 0`,
+            hint:"Использовать дискриминант D = b² - 4ac.",
+            idea:"Условие на количество корней переводится в неравенство для D.",
+            solutionLines:[
+                `D = a² - 4*1*${k} = a² - ${4*k}.`,
+                `Требование: ${cond}.`,
+                `Ответ: ${ans}.`
+            ],
+            answer: ans,
+            fixedComplexity: 18
+        }
+    }
+}
+
+const CalcGen = {
+    sign(v){
+        return v>=0 ? `+${v}` : `${v}`
+    },
+    sequenceTask(){
+        const variant = U.pick(["ratioLinear","ratioQuadratic","rootMinusN","rootDifference","geom","nOverN","oneOverN"])
+        if(variant==="ratioLinear"){
+            const a = ExprGen.nonZero(12), b = U.rand(-25,25), c = ExprGen.nonZero(12), d = U.rand(-25,25)
+            const limit = a/c
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\frac{${a}n${this.sign(b)}}{${c}n${this.sign(d)}}`,
+                checkSpec:{type:"number", value:limit, label:"L", tol:1e-5},
+                answerTex:toFracTex(limit),
+                hint:"Разделите числитель и знаменатель на n.",
+                idea:"После деления на старшую степень останутся выражения вида c + 1/n.",
+                solutionLines:[
+                    `\\lim_{n\\to\\infty}\\frac{${a}n${this.sign(b)}}{${c}n${this.sign(d)}}`,
+                    "",
+                    `= \\lim_{n\\to\\infty}\\frac{${a}+\\frac{${b}}{n}}{${c}+\\frac{${d}}{n}}`,
+                    "",
+                    "\\frac{1}{n}\\to0,\\ поэтому",
+                    `L = \\frac{${a}}{${c}} = ${toFracTex(limit)}`
+                ]
+            }
+        }
+        if(variant==="ratioQuadratic"){
+            const a = ExprGen.nonZero(8), b = U.rand(-20,20), c = U.rand(-20,20)
+            const d = ExprGen.nonZero(8), e = U.rand(-20,20), f = U.rand(-20,20)
+            const limit = a/d
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\frac{${a}n^2${this.sign(b)}n${this.sign(c)}}{${d}n^2${this.sign(e)}n${this.sign(f)}}`,
+                checkSpec:{type:"number", value:limit, label:"L", tol:1e-5},
+                answerTex:toFracTex(limit),
+                hint:"Разделите числитель и знаменатель на n².",
+                idea:"Для рациональной функции при n->∞ работает правило старших степеней.",
+                solutionLines:[
+                    `\\lim_{n\\to\\infty}\\frac{${a}n^2${this.sign(b)}n${this.sign(c)}}{${d}n^2${this.sign(e)}n${this.sign(f)}}`,
+                    "",
+                    `= \\lim_{n\\to\\infty}\\frac{${a}+\\frac{${b}}{n}+\\frac{${c}}{n^2}}{${d}+\\frac{${e}}{n}+\\frac{${f}}{n^2}}`,
+                    "",
+                    "\\frac{1}{n}\\to0,\\ \\frac{1}{n^2}\\to0",
+                    `L = \\frac{${a}}{${d}} = ${toFracTex(limit)}`
+                ]
+            }
+        }
+        if(variant==="rootMinusN"){
+            const p = ExprGen.nonZero(24)
+            const q = U.rand(-40,40)
+            const limit = p/2
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}-n\\right)`,
+                checkSpec:{type:"number", value:limit, label:"L", tol:1e-4},
+                answerTex:toFracTex(limit),
+                hint:"Рационализуйте выражение, умножив на сопряжённое.",
+                idea:"После рационализации выделяется общий множитель n и предел становится табличным.",
+                solutionLines:[
+                    `S_n = \\sqrt{n^2${this.sign(p)}n${this.sign(q)}}-n`,
+                    "",
+                    `S_n = \\frac{\\left(n^2${this.sign(p)}n${this.sign(q)}\\right)-n^2}{\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}+n}`,
+                    `= \\frac{${p}n${this.sign(q)}}{\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}+n}`,
+                    "",
+                    `= \\frac{${p}+\\frac{${q}}{n}}{\\sqrt{1+\\frac{${p}}{n}+\\frac{${q}}{n^2}}+1}`,
+                    "",
+                    `n\\to\\infty:\\quad L = \\frac{${p}}{2} = ${toFracTex(limit)}`
+                ]
+            }
+        }
+        if(variant==="rootDifference"){
+            let p = ExprGen.nonZero(18), r = ExprGen.nonZero(18)
+            while(p===r) r = ExprGen.nonZero(18)
+            const q = U.rand(-30,30), s = U.rand(-30,30)
+            const limit = (p-r)/2
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}-\\sqrt{n^2${this.sign(r)}n${this.sign(s)}}\\right)`,
+                checkSpec:{type:"number", value:limit, label:"L", tol:1e-4},
+                answerTex:toFracTex(limit),
+                hint:"Используйте формулу (a-b)=((a²-b²)/(a+b)) с сопряжённым.",
+                idea:"После рационализации разделите числитель и знаменатель на n.",
+                solutionLines:[
+                    `S_n = \\sqrt{n^2${this.sign(p)}n${this.sign(q)}}-\\sqrt{n^2${this.sign(r)}n${this.sign(s)}}`,
+                    "",
+                    `S_n = \\frac{\\left(n^2${this.sign(p)}n${this.sign(q)}\\right)-\\left(n^2${this.sign(r)}n${this.sign(s)}\\right)}{\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}+\\sqrt{n^2${this.sign(r)}n${this.sign(s)}}}`,
+                    `= \\frac{${p-r}n${this.sign(q-s)}}{\\sqrt{n^2${this.sign(p)}n${this.sign(q)}}+\\sqrt{n^2${this.sign(r)}n${this.sign(s)}}}`,
+                    "",
+                    `= \\frac{${toFracTex(p-r)}}{\\sqrt{1+\\frac{${p}}{n}+\\frac{${q}}{n^2}}+\\sqrt{1+\\frac{${r}}{n}+\\frac{${s}}{n^2}}} + o(1)`,
+                    "",
+                    `L = \\frac{${p-r}}{2} = ${toFracTex(limit)}`
+                ]
+            }
+        }
+        if(variant==="geom"){
+            const q = U.pick([1/2,-1/2,2/3,-2/3,3/4,-3/4,1/3,-1/3,4/5,-4/5])
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(${toFracTex(q)}\\right)^n`,
+                checkSpec:{type:"number", value:0, label:"L", tol:1e-8},
+                answerTex:"0",
+                hint:"Проверьте модуль основания последовательности.",
+                idea:"Если |q|<1, то q^n -> 0 при n->∞.",
+                solutionLines:[
+                    `\\left|${toFracTex(q)}\\right| < 1`,
+                    "",
+                    `\\left(${toFracTex(q)}\\right)^n \\to 0 \\quad (n\\to\\infty)`,
+                    "",
+                    "L = 0"
+                ]
+            }
+        }
+        if(variant==="nOverN"){
+            const k = U.rand(-20,20), m = U.rand(-20,20)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\frac{n${this.sign(k)}}{n${this.sign(m)}}`,
+                checkSpec:{type:"number", value:1, label:"L", tol:1e-8},
+                answerTex:"1",
+                hint:"Вынесите n из числителя и знаменателя.",
+                idea:"После деления на n получаем отношение двух выражений, стремящихся к 1.",
+                solutionLines:[
+                    `\\lim_{n\\to\\infty}\\frac{n${this.sign(k)}}{n${this.sign(m)}}`,
+                    "",
+                    `= \\lim_{n\\to\\infty}\\frac{1+\\frac{${k}}{n}}{1+\\frac{${m}}{n}}`,
+                    "",
+                    "n\\to\\infty:\\ \\frac{1}{n}\\to0",
+                    "",
+                    "L = 1"
+                ]
+            }
+        }
+        const t = U.rand(1,14)
+        return {
+            title:"Вычислите предел последовательности:",
+            tex:`\\lim_{n\\to\\infty}\\frac{${t}}{n}`,
+            checkSpec:{type:"number", value:0, label:"L", tol:1e-8},
+            answerTex:"0",
+            hint:"Сравните рост константы и n при n->∞.",
+            idea:"Знаменатель неограниченно растёт, числитель фиксирован.",
+            solutionLines:[
+                `\\frac{${t}}{n} = ${t}\\cdot\\frac{1}{n}`,
+                "",
+                "\\frac{1}{n}\\to0",
+                "",
+                "L = 0"
+            ]
+        }
+    },
+    functionTask(){
+        const variant = U.pick(["diffsq","diffcube","sinRatio","cosRatio","rootAtA","ratioInf","ln1x","exp1x"])
+        if(variant==="diffsq"){
+            const a = U.rand(-12,12)
+            const answer = 2*a
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to ${a}}\\frac{x^2-${a*a}}{x-${a}}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:String(answer),
+                hint:"Разложите числитель как разность квадратов.",
+                idea:"Сократите (x-a), затем подставьте x=a.",
+                solutionLines:[
+                    `x^2-${a*a} = (x-${a})(x+${a})`,
+                    "",
+                    `\\lim_{x\\to ${a}}\\frac{x^2-${a*a}}{x-${a}} = \\lim_{x\\to ${a}}(x+${a})`,
+                    "",
+                    `L = ${a}+${a} = ${answer}`
+                ]
+            }
+        }
+        if(variant==="diffcube"){
+            const a = U.rand(-8,8)
+            const answer = 3*a*a
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to ${a}}\\frac{x^3-${a*a*a}}{x-${a}}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:String(answer),
+                hint:"Используйте формулу x^3-a^3=(x-a)(x^2+ax+a^2).",
+                idea:"После сокращения подставьте x=a в непрерывную функцию.",
+                solutionLines:[
+                    `x^3-${a*a*a} = (x-${a})(x^2+${a}x+${a*a})`,
+                    "",
+                    `\\lim_{x\\to ${a}}\\frac{x^3-${a*a*a}}{x-${a}} = \\lim_{x\\to ${a}}\\left(x^2+${a}x+${a*a}\\right)`,
+                    "",
+                    `L = ${a*a}+${a*a}+${a*a} = ${answer}`
+                ]
+            }
+        }
+        if(variant==="sinRatio"){
+            const k = U.rand(1,15), m = U.rand(1,9)
+            const answer = k/m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to 0}\\frac{\\sin\\left(${k}x\\right)}{${m}x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Выделите множитель k/m и сведите к пределу sin(u)/u.",
+                idea:"Подстановка u=kx позволяет использовать табличный предел.",
+                solutionLines:[
+                    `\\frac{\\sin(${k}x)}{${m}x} = \\frac{${k}}{${m}}\\cdot\\frac{\\sin(${k}x)}{${k}x}`,
+                    "",
+                    "u = kx,\\ u\\to0:\\quad \\lim_{u\\to0}\\frac{\\sin u}{u}=1",
+                    "",
+                    `L = \\frac{${k}}{${m}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="cosRatio"){
+            const k = U.rand(1,10), m = U.rand(1,9)
+            const answer = (k*k)/(2*m)
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to 0}\\frac{1-\\cos\\left(${k}x\\right)}{${m}x^2}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Выделите (kx)^2 и примените предел (1-cos u)/u^2 = 1/2.",
+                idea:"Переход к u=kx даёт табличную форму.",
+                solutionLines:[
+                    `\\frac{1-\\cos(${k}x)}{${m}x^2} = \\frac{${k*k}}{${m}}\\cdot\\frac{1-\\cos(${k}x)}{(${k}x)^2}`,
+                    "",
+                    "u = kx,\\ u\\to0:\\quad \\lim_{u\\to0}\\frac{1-\\cos u}{u^2}=\\frac12",
+                    "",
+                    `L = \\frac{${k*k}}{${m}}\\cdot\\frac12 = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="rootAtA"){
+            const a = U.rand(1,16)
+            const h = U.rand(1,15)
+            const value = 1/(2*Math.sqrt(a+h))
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to ${a}}\\frac{\\sqrt{x+${h}}-\\sqrt{${a+h}}}{x-${a}}`,
+                checkSpec:{type:"number", value:value, label:"L", tol:1e-4},
+                answerTex:`\\frac{1}{2\\sqrt{${a+h}}}`,
+                hint:"Умножьте на сопряжённое выражение в числителе.",
+                idea:"После сокращения (x-a) остаётся непрерывная функция.",
+                solutionLines:[
+                    `\\frac{\\sqrt{x+${h}}-\\sqrt{${a+h}}}{x-${a}}\\cdot\\frac{\\sqrt{x+${h}}+\\sqrt{${a+h}}}{\\sqrt{x+${h}}+\\sqrt{${a+h}}}`,
+                    "",
+                    `= \\frac{x+${h}-(${a+h})}{(x-${a})(\\sqrt{x+${h}}+\\sqrt{${a+h}})} = \\frac{1}{\\sqrt{x+${h}}+\\sqrt{${a+h}}}`,
+                    "",
+                    `L = \\frac{1}{2\\sqrt{${a+h}}}`
+                ]
+            }
+        }
+        if(variant==="ratioInf"){
+            const a = ExprGen.nonZero(8), b = U.rand(-24,24), c = U.rand(-24,24)
+            const d = ExprGen.nonZero(8), e = U.rand(-24,24), f = U.rand(-24,24)
+            const answer = a/d
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to\\infty}\\frac{${a}x^2${this.sign(b)}x${this.sign(c)}}{${d}x^2${this.sign(e)}x${this.sign(f)}}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Разделите числитель и знаменатель на x².",
+                idea:"При x->∞ члены 1/x и 1/x² исчезают.",
+                solutionLines:[
+                    `\\lim_{x\\to\\infty}\\frac{${a}x^2${this.sign(b)}x${this.sign(c)}}{${d}x^2${this.sign(e)}x${this.sign(f)}}`,
+                    "",
+                    `= \\lim_{x\\to\\infty}\\frac{${a}+\\frac{${b}}{x}+\\frac{${c}}{x^2}}{${d}+\\frac{${e}}{x}+\\frac{${f}}{x^2}}`,
+                    "",
+                    `L = \\frac{${a}}{${d}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="ln1x"){
+            const k = U.pick([1,2,3,4,5,-1,-2,-3,-4])
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to 0}\\frac{\\ln\\left(1+${k}x\\right)}{x}`,
+                checkSpec:{type:"number", value:k, label:"L", tol:1e-5},
+                answerTex:String(k),
+                hint:"Сделайте замену u = kx.",
+                idea:"Используйте табличный предел ln(1+u)/u -> 1 при u->0.",
+                solutionLines:[
+                    `u = ${k}x,\\ u\\to0`,
+                    "",
+                    `\\frac{\\ln(1+${k}x)}{x} = ${k}\\cdot\\frac{\\ln(1+u)}{u}`,
+                    "",
+                    "\\lim_{u\\to0}\\frac{\\ln(1+u)}{u}=1",
+                    "",
+                    `L = ${k}`
+                ]
+            }
+        }
+        const k = U.pick([1,2,3,4,5,-1,-2,-3,-4])
+        return {
+            title:"Вычислите предел функции:",
+            tex:`\\lim_{x\\to 0}\\frac{e^{${k}x}-1}{x}`,
+            checkSpec:{type:"number", value:k, label:"L", tol:1e-5},
+            answerTex:String(k),
+            hint:"Сделайте замену u = kx.",
+            idea:"Используйте предел (e^u-1)/u -> 1 при u->0.",
+            solutionLines:[
+                `u = ${k}x,\\ u\\to0`,
+                "",
+                `\\frac{e^{${k}x}-1}{x} = ${k}\\cdot\\frac{e^u-1}{u}`,
+                "",
+                "\\lim_{u\\to0}\\frac{e^u-1}{u}=1",
+                "",
+                `L = ${k}`
+            ]
+        }
+    },
+    generate(topic){
+        if(topic==="sequence") return this.sequenceTask()
+        if(topic==="function") return this.functionTask()
+        return U.chance(0.5) ? this.sequenceTask() : this.functionTask()
+    }
+}
+
+const LinalgGen = {
+    eps:1e-9,
+    nonZero(max=9){
+        let v = 0
+        while(v===0) v = U.rand(-max,max)
+        return v
+    },
+    clean(v){
+        const rounded = Math.round(Number(v)*1e10)/1e10
+        if(Math.abs(rounded) < this.eps) return 0
+        const frac = approxFraction(rounded, 8192, 1e-12)
+        if(frac) return frac[0]/frac[1]
+        return rounded
+    },
+    cloneMatrix(m){
+        return m.map((row)=>row.slice())
+    },
+    vecNear(a, b, tol=1e-6){
+        if(!Array.isArray(a) || !Array.isArray(b) || a.length!==b.length) return false
+        for(let i=0;i<a.length;i++){
+            if(Math.abs(a[i]-b[i])>tol) return false
+        }
+        return true
+    },
+    rowSwapTex(i, j){
+        return `R_{${i+1}} \\leftrightarrow R_{${j+1}}`
+    },
+    rowScaleTex(i, factor){
+        const f = this.clean(factor)
+        return `R_{${i+1}} \\leftarrow ${toFracTex(f)}R_{${i+1}}`
+    },
+    rowElimTex(target, pivot, factor){
+        const f = this.clean(factor)
+        const abs = Math.abs(f)
+        if(abs < this.eps) return ""
+        const coef = abs===1 ? "" : `${toFracTex(abs)}`
+        if(f>0){
+            return coef
+                ? `R_{${target+1}} \\leftarrow R_{${target+1}} - ${coef}R_{${pivot+1}}`
+                : `R_{${target+1}} \\leftarrow R_{${target+1}} - R_{${pivot+1}}`
+        }
+        return coef
+            ? `R_{${target+1}} \\leftarrow R_{${target+1}} + ${coef}R_{${pivot+1}}`
+            : `R_{${target+1}} \\leftarrow R_{${target+1}} + R_{${pivot+1}}`
+    },
+    resolveSize(sizePref){
+        const n = Number(sizePref)
+        if([2,3,4,5].includes(n)) return n
+        return U.rand(2,5)
+    },
+    det2(m){
+        return m[0][0]*m[1][1] - m[0][1]*m[1][0]
+    },
+    det3(m){
+        return m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])
+             - m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])
+             + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0])
+    },
+    randomMatrix(rows, cols, maxAbs=6){
+        const m = []
+        for(let r=0;r<rows;r++){
+            const row = []
+            for(let c=0;c<cols;c++) row.push(U.rand(-maxAbs,maxAbs))
+            m.push(row)
+        }
+        return m
+    },
+    randomMatrix2(maxAbs=7){
+        return this.randomMatrix(2,2,maxAbs)
+    },
+    randomMatrix3(maxAbs=6){
+        return this.randomMatrix(3,3,maxAbs)
+    },
+    isOrdinaryMatrix(m){
+        const n = m.length
+        let upper = 0
+        let lower = 0
+        let offDiag = 0
+        for(let i=0;i<n;i++){
+            for(let j=0;j<n;j++){
+                if(i===j) continue
+                if(Math.abs(m[i][j])>0){
+                    offDiag += 1
+                    if(i<j) upper += 1
+                    else lower += 1
+                }
+            }
+        }
+        if(n===2) return offDiag>=2 && upper>0 && lower>0
+        return offDiag>=Math.max(3,n) && upper>0 && lower>0
+    },
+    detByElimination(matrix){
+        const n = matrix.length
+        const m = this.cloneMatrix(matrix)
+        let sign = 1
+        for(let col=0; col<n; col++){
+            let pivotRow = col
+            for(let r=col+1; r<n; r++){
+                if(Math.abs(m[r][col]) > Math.abs(m[pivotRow][col])) pivotRow = r
+            }
+            if(Math.abs(m[pivotRow][col])<this.eps) return 0
+            if(pivotRow!==col){
+                const tmp = m[col]
+                m[col] = m[pivotRow]
+                m[pivotRow] = tmp
+                sign *= -1
+            }
+            const pivot = m[col][col]
+            for(let r=col+1; r<n; r++){
+                const factor = m[r][col]/pivot
+                if(Math.abs(factor)<this.eps) continue
+                for(let c=col; c<n; c++){
+                    m[r][c] = this.clean(m[r][c] - factor*m[col][c])
+                }
+            }
+        }
+        let det = sign
+        for(let i=0;i<n;i++) det *= m[i][i]
+        return this.clean(det)
+    },
+    randomOrdinaryInvertibleMatrix(n, maxAbs=5, maxDet=240){
+        for(let attempt=0; attempt<260; attempt++){
+            const m = this.randomMatrix(n,n,maxAbs)
+            for(let i=0;i<n;i++){
+                if(m[i][i]===0 && U.chance(0.7)) m[i][i] = this.nonZero(maxAbs)
+            }
+            if(!this.isOrdinaryMatrix(m)) continue
+            const det = this.detByElimination(m)
+            if(Math.abs(det)<this.eps) continue
+            if(Math.abs(det)>maxDet) continue
+            return {m, det}
+        }
+        let fallback = this.randomMatrix(n,n,maxAbs)
+        while(Math.abs(this.detByElimination(fallback))<this.eps){
+            fallback = this.randomMatrix(n,n,maxAbs)
+        }
+        return {m:fallback, det:this.detByElimination(fallback)}
+    },
+    matrixFracTex(m){
+        const rows = m.map((row)=>row.map((v)=>toFracTex(this.clean(v))).join(" & ")).join("\\\\")
+        return `\\begin{pmatrix}${rows}\\end{pmatrix}`
+    },
+    augmentedTex(left, right){
+        const leftCols = left[0].length
+        const rightCols = right[0].length
+        const layout = `${"c".repeat(leftCols)}|${"c".repeat(rightCols)}`
+        const rows = []
+        for(let i=0;i<left.length;i++){
+            const line = [...left[i], ...right[i]].map((v)=>toFracTex(this.clean(v))).join(" & ")
+            rows.push(line)
+        }
+        return `\\left[\\begin{array}{${layout}}${rows.join("\\\\")}\\end{array}\\right]`
+    },
+    augToTex(aug, leftCols){
+        const left = aug.map((row)=>row.slice(0,leftCols))
+        const right = aug.map((row)=>row.slice(leftCols))
+        return this.augmentedTex(left, right)
+    },
+    columnVectorTex(v){
+        return matrixToTex(v.map((x)=>[x]))
+    },
+    multiplyMatVec(A, v){
+        const out = []
+        for(let i=0;i<A.length;i++){
+            let s = 0
+            for(let j=0;j<v.length;j++) s += A[i][j]*v[j]
+            out.push(s)
+        }
+        return out
+    },
+    determinantDetailed(matrix){
+        const n = matrix.length
+        const m = this.cloneMatrix(matrix)
+        const steps = []
+        let stepNo = 1
+        const nextStep = (text)=>{
+            steps.push(`Шаг ${stepNo}. ${text}`)
+            stepNo += 1
+        }
+
+        nextStep("Записываем исходную матрицу.")
+        steps.push(`A = ${this.matrixFracTex(m)}`)
+        steps.push("")
+
+        let swapCount = 0
+        for(let col=0; col<n; col++){
+            let pivotRow = col
+            for(let r=col+1; r<n; r++){
+                if(Math.abs(m[r][col]) > Math.abs(m[pivotRow][col])) pivotRow = r
+            }
+            nextStep(`Работаем со столбцом ${col+1}: выбираем ведущий элемент в строке ${pivotRow+1}.`)
+            if(Math.abs(m[pivotRow][col])<this.eps){
+                steps.push(`В столбце ${col+1} нет ненулевого ведущего элемента, поэтому \\det A = 0.`)
+                return {det:0, steps}
+            }
+            if(pivotRow!==col){
+                const tmp = m[col]
+                m[col] = m[pivotRow]
+                m[pivotRow] = tmp
+                swapCount += 1
+                steps.push(`Делаем перестановку строк, чтобы ведущий элемент стал на диагональ.`)
+                steps.push(this.rowSwapTex(col, pivotRow))
+                steps.push(`A = ${this.matrixFracTex(m)}`)
+                steps.push("")
+            }
+            const pivot = m[col][col]
+            for(let r=col+1; r<n; r++){
+                const factor = m[r][col]/pivot
+                if(Math.abs(factor)<this.eps) continue
+                for(let c=col; c<n; c++){
+                    m[r][c] = this.clean(m[r][c] - factor*m[col][c])
+                }
+                nextStep(`Обнуляем элемент в строке ${r+1}, столбце ${col+1}.`)
+                steps.push(`Коэффициент исключения: k = ${toFracTex(factor)}.`)
+                steps.push(this.rowElimTex(r, col, factor))
+                steps.push(`A = ${this.matrixFracTex(m)}`)
+                steps.push("")
+            }
+        }
+        nextStep("Матрица приведена к верхнетреугольному виду, вычисляем определитель.")
+        const diag = []
+        for(let i=0;i<n;i++) diag.push(this.clean(m[i][i]))
+        const prod = diag.reduce((p, d)=>p*d, 1)
+        const det = this.clean((swapCount%2 ? -1 : 1)*prod)
+        const diagTex = diag.map((d)=>toFracTex(d)).join("\\cdot")
+        if(swapCount>0){
+            steps.push(`\\det A = (-1)^{${swapCount}}\\cdot(${diagTex}) = ${toFracTex(det)}`)
+        }else{
+            steps.push(`\\det A = ${diagTex} = ${toFracTex(det)}`)
+        }
+        return {det, steps}
+    },
+    solveLinearDetailed(A, b){
+        const n = A.length
+        const aug = A.map((row, i)=>[...row, b[i]])
+        const steps = []
+        let stepNo = 1
+        const nextStep = (text)=>{
+            steps.push(`Шаг ${stepNo}. ${text}`)
+            stepNo += 1
+        }
+
+        nextStep("Составляем расширенную матрицу системы.")
+        steps.push(`\\left[A\\mid b\\right] = ${this.augToTex(aug, n)}`)
+        steps.push("")
+
+        for(let col=0; col<n; col++){
+            let pivotRow = col
+            for(let r=col+1; r<n; r++){
+                if(Math.abs(aug[r][col]) > Math.abs(aug[pivotRow][col])) pivotRow = r
+            }
+            nextStep(`Столбец ${col+1}: выбираем ведущий элемент в строке ${pivotRow+1}.`)
+            if(Math.abs(aug[pivotRow][col])<this.eps){
+                steps.push(`В столбце ${col+1} нет ведущего элемента, система не имеет единственного решения.`)
+                return {singular:true, steps}
+            }
+            if(pivotRow!==col){
+                const tmp = aug[col]
+                aug[col] = aug[pivotRow]
+                aug[pivotRow] = tmp
+                steps.push(`Меняем строки, чтобы ведущий элемент стоял на позиции (${col+1}, ${col+1}).`)
+                steps.push(this.rowSwapTex(col, pivotRow))
+                steps.push(`\\left[A\\mid b\\right] = ${this.augToTex(aug, n)}`)
+                steps.push("")
+            }
+            const pivot = aug[col][col]
+            for(let r=col+1; r<n; r++){
+                const factor = aug[r][col]/pivot
+                if(Math.abs(factor)<this.eps) continue
+                for(let c=col; c<=n; c++){
+                    aug[r][c] = this.clean(aug[r][c] - factor*aug[col][c])
+                }
+                nextStep(`Обнуляем элемент под ведущим: строка ${r+1}, столбец ${col+1}.`)
+                steps.push(`Коэффициент исключения: k = ${toFracTex(factor)}.`)
+                steps.push(this.rowElimTex(r, col, factor))
+                steps.push(`\\left[A\\mid b\\right] = ${this.augToTex(aug, n)}`)
+                steps.push("")
+            }
+        }
+
+        nextStep("Прямой ход завершён, выполняем обратную подстановку.")
+        const x = Array(n).fill(0)
+        for(let i=n-1; i>=0; i--){
+            if(Math.abs(aug[i][i])<this.eps){
+                steps.push(`На диагонали получен ноль, система не имеет единственного решения.`)
+                return {singular:true, steps}
+            }
+            let sum = 0
+            for(let j=i+1; j<n; j++) sum += aug[i][j]*x[j]
+            const xi = this.clean((aug[i][n] - sum)/aug[i][i])
+            x[i] = xi
+            nextStep(`Находим x_{${i+1}} из строки ${i+1}.`)
+            steps.push(`x_{${i+1}} = \\frac{${toFracTex(this.clean(aug[i][n]))} - ${toFracTex(this.clean(sum))}}{${toFracTex(this.clean(aug[i][i]))}} = ${toFracTex(xi)}`)
+            steps.push("")
+        }
+        nextStep("Записываем итоговый вектор решения.")
+        steps.push(`\\mathbf{x} = ${this.columnVectorTex(x)}`)
+        return {singular:false, solution:x, steps}
+    },
+    inverseDetailed(A){
+        const n = A.length
+        const aug = A.map((row, i)=>{
+            const right = Array(n).fill(0)
+            right[i] = 1
+            return [...row, ...right]
+        })
+        const steps = []
+        let stepNo = 1
+        const nextStep = (text)=>{
+            steps.push(`Шаг ${stepNo}. ${text}`)
+            stepNo += 1
+        }
+
+        nextStep("Строим расширенную матрицу [A|I].")
+        steps.push(`\\left[A\\mid I\\right] = ${this.augToTex(aug, n)}`)
+        steps.push("")
+
+        for(let col=0; col<n; col++){
+            let pivotRow = col
+            for(let r=col+1; r<n; r++){
+                if(Math.abs(aug[r][col]) > Math.abs(aug[pivotRow][col])) pivotRow = r
+            }
+            nextStep(`Столбец ${col+1}: выбираем ведущий элемент в строке ${pivotRow+1}.`)
+            if(Math.abs(aug[pivotRow][col])<this.eps){
+                steps.push(`В столбце ${col+1} нет ведущего элемента, матрица необратима.`)
+                return {singular:true, steps}
+            }
+            if(pivotRow!==col){
+                const tmp = aug[col]
+                aug[col] = aug[pivotRow]
+                aug[pivotRow] = tmp
+                steps.push(`Переставляем строки, чтобы ведущий элемент оказался на диагонали.`)
+                steps.push(this.rowSwapTex(col, pivotRow))
+                steps.push(`\\left[A\\mid I\\right] = ${this.augToTex(aug, n)}`)
+                steps.push("")
+            }
+
+            const pivot = aug[col][col]
+            if(Math.abs(pivot-1)>this.eps){
+                const scale = 1/pivot
+                for(let c=0; c<2*n; c++){
+                    aug[col][c] = this.clean(aug[col][c]*scale)
+                }
+                nextStep(`Нормируем ведущий элемент в строке ${col+1} до 1.`)
+                steps.push(this.rowScaleTex(col, scale))
+                steps.push(`\\left[A\\mid I\\right] = ${this.augToTex(aug, n)}`)
+                steps.push("")
+            }
+
+            for(let r=0; r<n; r++){
+                if(r===col) continue
+                const factor = aug[r][col]
+                if(Math.abs(factor)<this.eps) continue
+                for(let c=0; c<2*n; c++){
+                    aug[r][c] = this.clean(aug[r][c] - factor*aug[col][c])
+                }
+                nextStep(`Обнуляем элемент в строке ${r+1}, столбце ${col+1}.`)
+                steps.push(`Коэффициент исключения: k = ${toFracTex(factor)}.`)
+                steps.push(this.rowElimTex(r, col, factor))
+                steps.push(`\\left[A\\mid I\\right] = ${this.augToTex(aug, n)}`)
+                steps.push("")
+            }
+        }
+
+        const inverse = aug.map((row)=>row.slice(n).map((v)=>this.clean(v)))
+        nextStep("Левый блок стал единичным, читаем обратную матрицу из правого блока.")
+        steps.push(`A^{-1} = ${this.matrixFracTex(inverse)}`)
+        return {singular:false, inverse, steps}
+    },
+    determinantTask(sizePref="auto"){
+        const n = this.resolveSize(sizePref)
+        const maxAbs = n>=4 ? 4 : 6
+        const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 200 : 260)
+        const detail = this.determinantDetailed(pack.m)
+        return {
+            title:"Вычислите определитель:",
+            tex:`\\det\\left(${matrixToTex(pack.m)}\\right)`,
+            checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
+            answerTex:toFracTex(detail.det),
+            help:"Используйте метод Гаусса: приводим к верхнетреугольному виду и считаем произведение диагонали.",
+            hint:"Сделайте зануление под главной диагональю элементарными преобразованиями строк.",
+            solutionLines:detail.steps
+        }
+    },
+    solveTask(sizePref="auto"){
+        const n = this.resolveSize(sizePref)
+        const maxAbs = n>=4 ? 4 : 6
+        let task = null
+        for(let attempt=0; attempt<200; attempt++){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 180 : 240)
+            const solution = Array.from({length:n}, ()=>U.rand(-5,5))
+            const b = this.multiplyMatVec(pack.m, solution)
+            const detail = this.solveLinearDetailed(pack.m, b)
+            if(detail.singular) continue
+            if(!this.vecNear(detail.solution, solution, 1e-5)) continue
+            task = {A:pack.m, b, solution, detail}
+            break
+        }
+        if(!task){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, 300)
+            const solution = Array.from({length:n}, ()=>U.rand(-4,4))
+            const b = this.multiplyMatVec(pack.m, solution)
+            const detail = this.solveLinearDetailed(pack.m, b)
+            task = {A:pack.m, b, solution, detail}
+        }
+        const labels = defaultVectorLabels(n)
+        return {
+            title:"Решите матричное уравнение:",
+            tex:`A\\mathbf{x}=\\mathbf{b},\\quad A=${matrixToTex(task.A)},\\quad \\mathbf{b}=${this.columnVectorTex(task.b)}`,
+            checkSpec:{type:"vector", values:task.solution, labels, tol:1e-6},
+            answerTex:`\\mathbf{x}=${this.columnVectorTex(task.solution)}`,
+            help:`Обычная система ${n}x${n}. Используйте метод Гаусса.`,
+            hint:"Соберите расширенную матрицу [A|b], затем прямой ход и обратная подстановка.",
+            solutionLines:task.detail.steps
+        }
+    },
+    inverseTask(sizePref="auto"){
+        const n = this.resolveSize(sizePref)
+        const maxAbs = n>=4 ? 4 : 6
+        let task = null
+        for(let attempt=0; attempt<220; attempt++){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 140 : 180)
+            const detail = this.inverseDetailed(pack.m)
+            if(detail.singular) continue
+            const maxEntry = Math.max(...detail.inverse.flat().map((v)=>Math.abs(v)))
+            if(maxEntry>50) continue
+            task = {A:pack.m, inv:detail.inverse, detail}
+            break
+        }
+        if(!task){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, 220)
+            const detail = this.inverseDetailed(pack.m)
+            task = {A:pack.m, inv:detail.inverse, detail}
+        }
+        return {
+            title:"Найдите обратную матрицу:",
+            tex:`A=${matrixToTex(task.A)}`,
+            checkSpec:{type:"matrix", values:task.inv, label:"A⁻¹", tol:1e-6},
+            answerTex:`A^{-1}=${this.matrixFracTex(task.inv)}`,
+            help:`Обычная матрица ${n}x${n}. Примените метод Гаусса-Жордана к [A|I].`,
+            hint:"Приведите левый блок к единичной матрице, тогда правый станет A^{-1}.",
+            solutionLines:task.detail.steps
+        }
+    },
+    generate(topic, sizePref="auto"){
+        if(topic==="det") return this.determinantTask(sizePref)
+        if(topic==="solve") return this.solveTask(sizePref)
+        if(topic==="inverse") return this.inverseTask(sizePref)
+        const pick = U.pick(["det","solve","inverse"])
+        return this.generate(pick, sizePref)
+    }
+}
+
+const Solver = {
+    solveQuadratic(task){
+        if(task.type!=="equation" || !task.left || !task.right) return null
+        let q = null, c = null
+        if(task.left.kind==="leaf" && task.left.op==="quadratic" && AST.isConst(task.right)){
+            q = task.left
+            c = AST.constValue(task.right)
+        }else if(task.right.kind==="leaf" && task.right.op==="quadratic" && AST.isConst(task.left)){
+            q = task.right
+            c = AST.constValue(task.left)
+        }
+        if(!q) return null
+        const A = q.data.a, B = q.data.b, C = q.data.c - c
+        const D = B*B - 4*A*C
+        if(D<0){
+            return {
+                mode:"full",
+                lines:[
+                    `Приводим уравнение к виду ${A}x^2 ${U.fmtSigned(B)}x ${U.fmtSigned(C)} = 0.`,
+                    "",
+                    `D = ${B}² - 4\\cdot${A}\\cdot${C} = ${D} < 0.`,
+                    "",
+                    "Корней на множестве действительных чисел нет."
+                ],
+                answer:"Нет действительных корней"
+            }
+        }
+        if(D===0){
+            const x = -B/(2*A)
+            return {
+                mode:"full",
+                lines:[
+                    `Приводим уравнение к виду ${A}x^2 ${U.fmtSigned(B)}x ${U.fmtSigned(C)} = 0.`,
+                    "",
+                    "Находим дискриминант:",
+                    `D = ${B}² - 4\\cdot${A}\\cdot${C} = 0.`,
+                    "",
+                    "При D=0 имеем один корень:",
+                    `x = \\frac{-b}{2a} = \\frac{-(${B})}{2\\cdot${A}} = ${U.fmtNum(x)}.`
+                ],
+                answer:`x = ${U.fmtNum(x)}`
+            }
+        }
+        const sqrtD = Math.sqrt(D)
+        const x1 = (-B - sqrtD)/(2*A)
+        const x2 = (-B + sqrtD)/(2*A)
+        return {
+            mode:"full",
+            lines:[
+                `Приводим уравнение к виду ${A}x^2 ${U.fmtSigned(B)}x ${U.fmtSigned(C)} = 0.`,
+                "",
+                "Находим дискриминант:",
+                `D = ${B}² - 4\\cdot${A}\\cdot${C} = ${D}.`,
+                "",
+                "Ищем корни по формуле квадратного уравнения:",
+                `x_1 = \\frac{-${B} - \\sqrt{${D}}}{2\\cdot${A}} = ${U.fmtNum(x1)}.`,
+                `x_2 = \\frac{-${B} + \\sqrt{${D}}}{2\\cdot${A}} = ${U.fmtNum(x2)}.`
+            ],
+            answer:`x = ${U.fmtNum(x1)}, ${U.fmtNum(x2)}`
+        }
+    },
+    solveLog(task){
+        if(task.type!=="equation" || !task.left || !task.right) return null
+        if(task.left.kind!=="unary" || task.left.op!=="log" || !AST.isConst(task.right)) return null
+        const arg = task.left.args[0]
+        if(arg.kind!=="leaf" || arg.op!=="linear") return null
+        const p = AST.constValue(task.right)
+        const base = task.left.data.base
+        const rhs = Math.pow(base,p)
+        const m = arg.data.a, n = arg.data.b
+        const x = (rhs-n)/m
+        return {
+            mode:"full",
+            lines:[
+                `ОДЗ: ${m}x ${U.fmtSigned(n)} > 0.`,
+                "",
+                "Переходим от логарифма к степенной форме:",
+                `\\log_{${base}}(${m}x ${U.fmtSigned(n)}) = ${p} \\Rightarrow ${m}x ${U.fmtSigned(n)} = ${rhs}.`,
+                "",
+                "Решаем линейное уравнение:",
+                `x = \\frac{${rhs} ${n>=0 ? `- ${n}` : `+ ${Math.abs(n)}`}}{${m}} = ${U.fmtNum(x)}.`,
+                "",
+                `Проверка: подставляем x=${U.fmtNum(x)} в ОДЗ ${m}x ${U.fmtSigned(n)} > 0.`,
+                "Условие выполнено."
+            ],
+            answer:`x = ${U.fmtNum(x)}`
+        }
+    },
+    plan(task){
+        if(task.type==="equation"){
+            return {
+                mode:"plan",
+                lines:[
+                    "1) Выписать ОДЗ (для log, sqrt, знаменателей).",
+                    "2) Упростить структуру: вынести общие части, сделать замену при необходимости.",
+                    "3) Свести к базовому типу (линейное/квадратное/показательное).",
+                    "4) Для квадратного шага явно найти корни (через D/разложение).",
+                    "5) Проверить найденные корни на ОДЗ."
+                ]
+            }
+        }
+        if(task.type==="inequality"){
+            return {
+                mode:"plan",
+                lines:[
+                    "1) Перенести всё в одну часть.",
+                    "2) Найти критические точки (нули числителя, знаменателя, точки ОДЗ).",
+                    "3) Применить метод интервалов.",
+                    "4) Учитывать строгие/нестрогие границы и ОДЗ."
+                ]
+            }
+        }
+        if(task.type==="system"){
+            return {
+                mode:"plan",
+                lines:[
+                    "1) Выбрать метод: подстановка, сложение или замена.",
+                    "2) Упростить одно уравнение до выражения одной переменной.",
+                    "3) Подставить во второе уравнение.",
+                    "4) Проверить найденные пары в исходной системе."
+                ]
+            }
+        }
+        return {
+            mode:"plan",
+            lines:[
+                "1) Ввести параметр как фиксированную константу.",
+                "2) Выписать условие задачи через дискриминант/ОДЗ/монотонность.",
+                "3) Решить неравенство по параметру.",
+                "4) Проверить граничные случаи."
+            ]
+        }
+    },
+    solve(task){
+        if(task.solutionLines && task.answer){
+            return {mode:"full", lines:task.solutionLines, answer:task.answer}
+        }
+        const quad = this.solveQuadratic(task)
+        if(quad) return quad
+        const log = this.solveLog(task)
+        if(log) return log
+        return this.plan(task)
+    }
+}
+
+const Quality = {
+    taskComplexity(task){
+        if(task.fixedComplexity) return task.fixedComplexity
+        if(task.type==="system"){
+            return task.equations.reduce((s,eq)=>s+Analyze.expr(eq.left).complexity+Analyze.expr(eq.right).complexity,0) + 5
+        }
+        if(task.left && task.right){
+            return Analyze.expr(task.left).complexity + Analyze.expr(task.right).complexity + 2
+        }
+        return 10
+    },
+    gatherConstraints(task){
+        if(task.type==="system"){
+            const out = []
+            for(const eq of task.equations){
+                out.push(...Analyze.expr(eq.left).domainConstraints, ...Analyze.expr(eq.right).domainConstraints)
+            }
+            return Array.from(new Set(out))
+        }
+        if(task.left && task.right){
+            const out = [...Analyze.expr(task.left).domainConstraints, ...Analyze.expr(task.right).domainConstraints]
+            return Array.from(new Set(out))
+        }
+        return []
+    },
+    accept(task, profile){
+        const c = this.taskComplexity(task)
+        const [minT,maxT] = profile.targetComplexity
+        if(c < profile.minInteresting) return false
+        if(c > maxT + 18) return false
+        if(task.type==="equation" || task.type==="inequality"){
+            const leftMeta = (task.meta && task.meta.left) ? task.meta.left : Analyze.expr(task.left)
+            const rightMeta = (task.meta && task.meta.right) ? task.meta.right : Analyze.expr(task.right)
+            const bad = (leftMeta.domainRatio<0.25 || rightMeta.domainRatio<0.25)
+            if(bad && !U.chance(profile.brokenRate)) return false
+            if(Math.max(leftMeta.risk, rightMeta.risk) > 0.9 && !U.chance(profile.brokenRate)) return false
+            const txtLeft = Print.expr(task.left)
+            const txtRight = Print.expr(task.right)
+            if(txtLeft===txtRight) return false
+        }
+        return c>=Math.max(6, minT-6)
+    }
+}
+
+const TaskBuilder = {
+    randomEquation(profile){
+        const leftPack = ExprGen.goodExpr(profile, {vars:["x"]}) || {expr:AST.linear("x",1,U.rand(-5,5))}
+        let right
+        if(U.chance(profile.rightExprRate)){
+            const rPack = ExprGen.goodExpr(profile, {vars:["x"]})
+            right = rPack ? rPack.expr : AST.c(U.rand(-6,6))
+        }
+        else right = AST.c(U.rand(-6,6))
+        return {
+            type:"equation",
+            left:leftPack.expr,
+            right,
+            hint:"Разберите выражение по слоям и выпишите ОДЗ.",
+            idea:"Сведите уравнение к более простому типу через замены и эквивалентные переходы."
+        }
+    },
+    randomInequality(profile){
+        const lPack = ExprGen.goodExpr(profile, {vars:["x"]})
+        const left = lPack ? lPack.expr : AST.linear("x",ExprGen.nonZero(5),U.rand(-8,8))
+        let right
+        if(U.chance(0.55)){
+            right = AST.c(U.rand(-5,7))
+        }else{
+            const rPack = ExprGen.goodExpr(profile, {vars:["x"]})
+            right = rPack ? rPack.expr : AST.c(U.rand(-5,7))
+        }
+        const sign = U.pick([">","<",">=","<="])
+        return {
+            type:"inequality",
+            left, right, sign,
+            hint:"Сведите неравенство к одной стороне и примените метод интервалов.",
+            idea:"Ключевые точки: нули числителя и знаменателя, а также ограничения ОДЗ."
+        }
+    },
+    randomSystem(profile){
+        const count = U.chance(profile.level>=4 ? 0.35 : 0.1) ? 3 : 2
+        const eqs = []
+        for(let i=0;i<count;i++){
+            const lPack = ExprGen.goodExpr(profile, {vars:["x","y"]})
+            const left = lPack ? lPack.expr : ExprGen.linear2(ExprGen.nonZero(4),ExprGen.nonZero(4),0)
+            let right
+            if(U.chance(0.55)){
+                right = AST.c(U.rand(-8,8))
+            }else{
+                const rPack = ExprGen.goodExpr(profile, {vars:["x","y"]})
+                right = rPack ? rPack.expr : AST.c(U.rand(-8,8))
+            }
+            eqs.push({left,right})
+        }
+        return {
+            type:"system",
+            equations:eqs,
+            hint:"Ищите уравнение, где проще выразить одну переменную.",
+            idea:"Дальше подстановка и проверка пар (x, y)."
+        }
+    },
+    templateEquation(profile){
+        const options = [Templates.equationQuadratic, Templates.equationLog]
+        if(profile.level>=2) options.push(Templates.equationExpSub)
+        return U.pick(options)()
+    },
+    templateInequality(profile){
+        const options = [Templates.inequalityLinear]
+        if(profile.level>=2) options.push(Templates.inequalityQuadratic)
+        return U.pick(options)()
+    },
+    byType(profile, type){
+        if(type==="equation"){
+            if(U.chance(profile.templateRate)) return this.templateEquation(profile)
+            return this.randomEquation(profile)
+        }
+        if(type==="inequality"){
+            if(U.chance(profile.templateRate)) return this.templateInequality(profile)
+            return this.randomInequality(profile)
+        }
+        if(type==="system"){
+            if(profile.level<=2) return Templates.linearSystem()
+            if(U.chance(Math.min(0.85, profile.templateRate+0.2))) return Templates.linearSystem()
+            return this.randomSystem(profile)
+        }
+        if(type==="parameter") return Templates.parameterDiscriminant()
+        const picked = U.weighted(profile.taskTypeWeights) || "equation"
+        return this.byType(profile, picked)
+    }
+}
+
+function buildTaskStatement(task){
+    if(task.statementTitle && task.statementTex){
+        return {
+            title: task.statementTitle,
+            tex: task.statementTex,
+            plain: `${task.statementTitle}\n${task.statementTex}`
+        }
+    }
+    if(task.statement){
+        return {
+            title: "Условие:",
+            tex: "",
+            plain: task.statement
+        }
+    }
+    if(task.type==="equation"){
+        return {
+            title: "Решите уравнение:",
+            tex: `${Print.tex(task.left)} = ${Print.tex(task.right)}`,
+            plain: `Решите уравнение:\n${Print.expr(task.left)} = ${Print.expr(task.right)}`
+        }
+    }
+    if(task.type==="inequality"){
+        return {
+            title: "Решите неравенство:",
+            tex: `${Print.tex(task.left)} ${Print.relationTex(task.sign)} ${Print.tex(task.right)}`,
+            plain: `Решите неравенство:\n${Print.expr(task.left)} ${task.sign} ${Print.expr(task.right)}`
+        }
+    }
+    const linesText = task.equations.map((eq)=>`${Print.expr(eq.left)} = ${Print.expr(eq.right)}`)
+    const linesTeX = task.equations.map((eq)=>`${Print.tex(eq.left)} = ${Print.tex(eq.right)}`)
+    return {
+        title: "Решите систему:",
+        tex: `\\left\\{\\begin{aligned}${linesTeX.join("\\\\")}\\end{aligned}\\right.`,
+        plain: `Решите систему:\n${linesText.join("\n")}`
+    }
+}
+
+function generateTask(level, forcedType, mode){
+    const profile = Profile.applyMode(Profile.get(level), mode || "balanced")
+    let best = null
+    for(let i=0;i<32;i++){
+        const type = forcedType && forcedType!=="auto" ? forcedType : "auto"
+        const task = TaskBuilder.byType(profile, type)
+        task.profile = profile
+        const statementView = buildTaskStatement(task)
+        task.statementTitle = statementView.title
+        task.statementTex = statementView.tex
+        task.statement = statementView.plain
+        task.constraints = Quality.gatherConstraints(task)
+        task.complexity = Quality.taskComplexity(task)
+        if(task.left && task.right){
+            task.meta = {
+                left: Analyze.expr(task.left),
+                right: Analyze.expr(task.right)
+            }
+        }else if(task.type==="system"){
+            task.meta = {
+                equations: task.equations.map((eq)=>({left:Analyze.expr(eq.left), right:Analyze.expr(eq.right)}))
+            }
+        }
+        task.solution = Solver.solve(task)
+        if(Quality.accept(task, profile)) return task
+        best = task
+    }
+    return best
+}
+
+function renderConstraints(constraints){
+    if(!constraints.length) return "Явных ограничений не обнаружено."
+    return constraints.map((x)=>`<div class="math-line">\\(${x}\\)</div>`).join("")
+}
+
+function typesetById(elementId){
+    if(typeof window==="undefined") return
+    if(!window.MathJax || !window.MathJax.typesetPromise) return
+    const output = document.getElementById(elementId)
+    if(!output) return
+    window.MathJax.typesetPromise([output]).catch(()=>{})
+}
+
+function renderSolutionSteps(steps){
+    if(!Array.isArray(steps) || !steps.length) return "Решение не задано."
+    return steps.map((line)=>{
+        const s = String(line ?? "")
+        if(!s.trim()) return `<div class="solution-gap"></div>`
+        const likelyTex = /\\|\\^|_|\\frac|\\sqrt|\\lim|\\det|\\mathbf|\\log|\\sin|\\cos/.test(s)
+        if(likelyTex) return `<div class="math-line solution-step">\\(${s}\\)</div>`
+        return `<div class="solution-step">${U.escapeHtml(s)}</div>`
+    }).join("")
+}
+
+function enrichCalcTask(task){
+    const tex = String(task.tex || "")
+    if(!task.hint){
+        if(tex.includes("\\sin")) task.hint = "Сведите выражение к табличному пределу sin(u)/u."
+        else if(tex.includes("\\cos")) task.hint = "Используйте эквивалентность 1 - cos(u) ~ u²/2 при u -> 0."
+        else if(tex.includes("\\ln\\left(1+")) task.hint = "Используйте эквивалентность ln(1+u) ~ u при u -> 0."
+        else if(tex.includes("e^{")) task.hint = "Используйте эквивалентность e^u - 1 ~ u при u -> 0."
+        else if(tex.includes("\\sqrt") && tex.includes("n^2")) task.hint = "Умножьте и разделите на сопряжённое (рационализация)."
+        else if(tex.includes("\\lim_{x\\to\\infty}") || tex.includes("\\lim_{n\\to\\infty}")) task.hint = "Выделите старшую степень переменной в числителе и знаменателе."
+        else task.hint = "Приведите задачу к одному из базовых табличных пределов."
+    }
+    if(!task.idea){
+        if(tex.includes("\\lim_{x\\to\\infty}") || tex.includes("\\lim_{n\\to\\infty}")){
+            task.idea = "Сначала выделяем старшие члены, затем используем предельные переходы для малых добавок."
+        }else if(tex.includes("\\sqrt")){
+            task.idea = "Ключевой ход — рационализация или выделение полного квадрата под корнем."
+        }else{
+            task.idea = "Свести выражение к табличному пределу через замену и эквивалентные преобразования."
+        }
+    }
+    if(!task.solutionLines){
+        const lines = []
+        if(tex.includes("\\sin")) lines.push("Используем \\lim_{u\\to0}\\frac{\\sin u}{u}=1.")
+        else if(tex.includes("\\cos")) lines.push("Используем 1-\\cos u \\sim \\frac{u^2}{2} при u\\to0.")
+        else if(tex.includes("\\ln\\left(1+")) lines.push("Используем \\ln(1+u)\\sim u при u\\to0.")
+        else if(tex.includes("e^{")) lines.push("Используем e^u-1\\sim u при u\\to0.")
+        else if(tex.includes("\\sqrt") && tex.includes("n^2")) lines.push("Рационализуем выражение с корнями.")
+        else lines.push("Преобразуем выражение и выделяем главные члены.")
+        lines.push("")
+        lines.push(`L = ${task.answerTex}`)
+        task.solutionLines = lines
+    }
+    return task
+}
+
+function enrichLinalgTask(task){
+    const title = String(task.title || "").toLowerCase()
+    if(!task.hint){
+        if(title.includes("определитель")){
+            task.hint = task.help || "Используйте свойства определителя и удобный метод вычисления (разложение/треугольный вид)."
+        }else if(title.includes("матричное уравнение")){
+            task.hint = task.help || "Рассмотрите задачу как систему линейных уравнений Ax=b."
+        }else{
+            task.hint = task.help || "Используйте критерий обратимости и формулу для обратной матрицы."
+        }
+    }
+    if(!task.idea){
+        if(title.includes("определитель")){
+            task.idea = "Приведите матрицу к удобному виду элементарными преобразованиями строк и учтите их влияние на det."
+        }else if(title.includes("матричное уравнение")){
+            task.idea = "Соберите расширенную матрицу [A|b] и последовательно зануляйте элементы под диагональю."
+        }else{
+            task.idea = "Работайте с расширенной матрицей [A|I] до получения [I|A^{-1}]."
+        }
+    }
+    if(!task.solutionLines){
+        if(title.includes("определитель")){
+            if(String(task.help || "").toLowerCase().includes("треуголь")){
+                task.solutionLines = [
+                    "\\det A = \\prod_{i=1}^{n} a_{ii}",
+                    `\\det A = ${task.answerTex}`
+                ]
+            }else{
+                task.solutionLines = [
+                    "Вычисляем определитель выбранным методом (формула/разложение).",
+                    "",
+                    `\\det A = ${task.answerTex}`
+                ]
+            }
+        }else if(title.includes("матричное уравнение")){
+            task.solutionLines = [
+                "Решаем систему Ax=b.",
+                "",
+                task.answerTex
+            ]
+        }else{
+            if(String(task.help || "").toLowerCase().includes("диагональ")){
+                task.solutionLines = [
+                    "Для диагональной матрицы A^{-1}=\\operatorname{diag}(1/a_{11},\\dots,1/a_{nn}).",
+                    "",
+                    task.answerTex
+                ]
+            }else{
+                task.solutionLines = [
+                    "Используем формулу A^{-1}=\\frac{1}{\\det A}\\operatorname{adj}A.",
+                    "",
+                    task.answerTex
+                ]
+            }
+        }
+    }
+    return task
+}
+
+function buildSchoolCheckSpec(task){
+    const answer = task && task.solution && task.solution.answer ? String(task.solution.answer).trim() : ""
+    if(!answer) return {type:"none", help:"У этой задачи только план решения, без машинно-проверяемого ответа."}
+    const clean = answer.replace(/[−–]/g, "-").trim()
+    const norm = normalizeTextAnswer(clean)
+    if(norm.includes("нетдействительныхкорней")){
+        return {type:"text", value:"нет действительных корней", help:"Можно ввести фразу: нет действительных корней."}
+    }
+
+    const pair = clean.match(/\(x,\s*y\)\s*=\s*\(([-+0-9.,/]+)\s*,\s*([-+0-9.,/]+)\)/i)
+    if(pair){
+        const x = parseNumberToken(pair[1])
+        const y = parseNumberToken(pair[2])
+        if(Number.isFinite(x) && Number.isFinite(y)){
+            return {type:"vector", values:[x,y], labels:["x","y"], tol:1e-6, help:"Введите значения x и y."}
+        }
+    }
+
+    const pairXY = clean.match(/x\s*=\s*([-+0-9.,/]+)\s*[,;]\s*y\s*=\s*([-+0-9.,/]+)/i)
+    if(pairXY){
+        const x = parseNumberToken(pairXY[1])
+        const y = parseNumberToken(pairXY[2])
+        if(Number.isFinite(x) && Number.isFinite(y)){
+            return {type:"vector", values:[x,y], labels:["x","y"], tol:1e-6, help:"Введите значения x и y."}
+        }
+    }
+
+    const twoRoots = clean.match(/^x\s*=\s*([-+0-9.,/]+)\s*,\s*([-+0-9.,/]+)\s*$/i)
+    if(twoRoots){
+        const r1 = parseNumberToken(twoRoots[1])
+        const r2 = parseNumberToken(twoRoots[2])
+        if(Number.isFinite(r1) && Number.isFinite(r2)){
+            return {type:"roots2", values:[r1,r2], labels:["x₁","x₂"], tol:1e-6, help:"Введите два корня."}
+        }
+    }
+
+    const oneRoot = clean.match(/^x\s*=\s*([-+0-9.,/]+)\s*$/i)
+    if(oneRoot){
+        const x = parseNumberToken(oneRoot[1])
+        if(Number.isFinite(x)){
+            return {type:"number", value:x, label:"x", tol:1e-6, help:"Введите значение x."}
+        }
+    }
+
+    const nums = extractNumberTokens(clean).map(parseNumberToken).filter((v)=>Number.isFinite(v))
+    const low = clean.toLowerCase()
+    const hasX = /x/.test(low)
+    const hasY = /y/.test(low)
+    const hasIneq = /[<>≤≥∈]/.test(clean)
+    if(hasX && hasY && nums.length===2){
+        return {type:"vector", values:[nums[0], nums[1]], labels:["x","y"], tol:1e-6, help:"Введите значения x и y."}
+    }
+    if(hasX && !hasY && !hasIneq && nums.length===2){
+        return {type:"roots2", values:[nums[0], nums[1]], labels:["x₁","x₂"], tol:1e-6, help:"Введите два корня."}
+    }
+    if(hasX && !hasY && !hasIneq && nums.length===1){
+        return {type:"number", value:nums[0], label:"x", tol:1e-6, help:"Введите значение x."}
+    }
+
+    return {type:"text", value:clean, help:"Введите ответ текстом в том же формате."}
+}
+
+function renderTask(task){
+    const constraints = renderConstraints(task.constraints || [])
+    const solutionLines = renderSolutionSteps(task.solution.lines || [])
+    const answer = task.solution.answer ? `<details><summary>Ответ</summary>${U.escapeHtml(task.solution.answer)}</details>` : ""
+    const checkSpec = task.checkSpec || {type:"none"}
+    const canCheck = checkSpec.type!=="none"
+    const checkHelp = canCheck
+        ? (checkSpec.help || "Введите ответ и нажмите «Проверить себя».")
+        : "Эта задача генерируется без авто-проверки. Можно свериться с решением ниже."
+    const answerForm = buildAnswerInputsHtml("school", task.checkSpec)
+    const checkButton = canCheck ? `
+        <div class="answer-actions">
+            <button onclick="checkSchoolAnswer()">Проверить себя</button>
+        </div>
+    ` : ""
+    const checkResult = canCheck ? `<div id="schoolCheckResult" class="check-result"></div>` : ""
+    const constraintsBlock = (task.constraints && task.constraints.length)
+        ? `<details><summary>ОДЗ / ограничения</summary>${constraints}</details>`
+        : ""
+    document.getElementById("schoolOutput").innerHTML = `
+    <div class="task">
+        <div class="task-title">${U.escapeHtml(task.statementTitle || "Условие:")}</div>
+        ${task.statementTex ? `<div class="math-block">\\[${task.statementTex}\\]</div>` : `<b style="white-space:pre-line">${U.escapeHtml(task.statement)}</b>`}
+        ${answerForm}
+        ${checkButton}
+        <div class="help">${U.escapeHtml(checkHelp)}</div>
+        ${checkResult}
+        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Начните с ОДЗ и структуры выражения.")}</details>
+        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Упростить структуру и свести к стандартному классу задач.")}</details>
+        ${constraintsBlock}
+        <details><summary>${task.solution.mode==="full" ? "Решение" : "План решения"}</summary>${solutionLines}</details>
+        ${answer}
+    </div>`
+    typesetById("schoolOutput")
+}
+
+function checkSchoolAnswer(){
+    if(!State.currentSchoolTask) return
+    const raw = collectAnswerInput("school", State.currentSchoolTask.checkSpec)
+    const result = checkBySpec(State.currentSchoolTask.checkSpec, raw)
+    setCheckResult("schoolCheckResult", result)
+}
+
+function renderCalcTask(task){
+    const answerForm = buildAnswerInputsHtml("calc", task.checkSpec)
+    const solutionBlock = renderSolutionSteps(task.solutionLines)
+    document.getElementById("calcOutput").innerHTML = `
+    <div class="task">
+        <div class="task-title">${U.escapeHtml(task.title)}</div>
+        <div class="math-block">\\[${task.tex}\\]</div>
+        ${answerForm}
+        <div class="answer-actions">
+            <button onclick="checkCalcAnswer()">Проверить себя</button>
+        </div>
+        <div class="help">Формат: число, десятичное число или дробь (например 3/2).</div>
+        <div id="calcCheckResult" class="check-result"></div>
+        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Сведите задачу к стандартному табличному пределу.")}</details>
+        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Выделите ключевую замену и сведите выражение к табличному пределу.")}</details>
+        <details><summary>Решение</summary>${solutionBlock}</details>
+        <details><summary>Показать ответ</summary><div class="math-line">\\(${task.answerTex}\\)</div></details>
+    </div>`
+    typesetById("calcOutput")
+}
+
+function renderLinalgTask(task){
+    const answerForm = buildAnswerInputsHtml("linalg", task.checkSpec)
+    const solutionBlock = renderSolutionSteps(task.solutionLines)
+    document.getElementById("linalgOutput").innerHTML = `
+    <div class="task">
+        <div class="task-title">${U.escapeHtml(task.title)}</div>
+        <div class="math-block">\\[${task.tex}\\]</div>
+        ${answerForm}
+        <div class="answer-actions">
+            <button onclick="checkLinalgAnswer()">Проверить себя</button>
+        </div>
+        <div class="help">${U.escapeHtml(task.help || "Введите ответ в удобном формате.")}</div>
+        <div id="linalgCheckResult" class="check-result"></div>
+        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Используйте свойства матриц для выбранного типа задачи.")}</details>
+        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Пошагово применяйте элементарные преобразования и фиксируйте промежуточные матрицы.")}</details>
+        <details><summary>Решение</summary>${solutionBlock}</details>
+        <details><summary>Показать ответ</summary><div class="math-line">\\(${task.answerTex}\\)</div></details>
+    </div>`
+    typesetById("linalgOutput")
+}
+
+function generateCalc(){
+    const topic = document.getElementById("calcTopic").value
+    const task = enrichCalcTask(CalcGen.generate(topic))
+    State.currentCalcTask = task
+    renderCalcTask(task)
+}
+
+function checkCalcAnswer(){
+    if(!State.currentCalcTask) return
+    const raw = collectAnswerInput("calc", State.currentCalcTask.checkSpec)
+    const result = checkBySpec(State.currentCalcTask.checkSpec, raw)
+    setCheckResult("calcCheckResult", result)
+}
+
+function generateLinalg(){
+    const topic = document.getElementById("linalgTopic").value
+    const sizePref = document.getElementById("linalgSize").value
+    const task = enrichLinalgTask(LinalgGen.generate(topic, sizePref))
+    State.currentLinalgTask = task
+    renderLinalgTask(task)
+}
+
+function checkLinalgAnswer(){
+    if(!State.currentLinalgTask) return
+    const raw = collectAnswerInput("linalg", State.currentLinalgTask.checkSpec)
+    const result = checkBySpec(State.currentLinalgTask.checkSpec, raw)
+    setCheckResult("linalgCheckResult", result)
+}
+
+function generate(){
+    const level = Number(document.getElementById("level").value)
+    const forcedType = document.getElementById("taskType").value
+    const mode = document.getElementById("genMode").value
+    let task = null
+    for(let attempt=0; attempt<18; attempt++){
+        task = generateTask(level, forcedType, mode)
+        task.mode = mode
+        task.checkSpec = buildSchoolCheckSpec(task)
+        const needsCheckable = task.type==="equation" || forcedType==="equation"
+        if(!needsCheckable || task.checkSpec.type!=="none") break
+    }
+    State.currentSchoolTask = task
+    renderTask(task)
+}
+if(typeof window!=="undefined"){
+    window.addEventListener("load", ()=>{
+        switchTab("school")
+        generate()
+        generateCalc()
+        generateLinalg()
+    })
+}
+</script>
+
+</body>
+</html>
