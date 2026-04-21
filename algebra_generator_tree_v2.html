@@ -25,6 +25,11 @@ details{margin-top:10px}
 .solution-gap{height:12px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .progress-bar{margin:10px 0 6px;padding:10px 12px;border:1px solid #2f426f;background:#121b3a;border-radius:10px;color:#d6e0ff;font-size:.92rem}
+.history-bar{margin:8px 0 10px;padding:8px 10px;border:1px solid #2c3d67;background:#111a36;border-radius:10px}
+.history-title{font-size:.82rem;color:#c6d5ff;margin-bottom:6px;font-weight:700}
+.history-list{display:flex;flex-wrap:wrap;gap:8px}
+.history-chip{padding:6px 10px;min-width:auto;font-size:.82rem;border-radius:999px}
+.history-empty{color:#9eb0de;font-size:.85rem}
 .control-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0 12px}
 .control-item{display:flex;flex-direction:column;gap:6px;min-width:170px}
 .control-item span{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9fb4ff}
@@ -143,6 +148,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
+  <div id="schoolHistory" class="history-bar"></div>
   <div id="schoolOutput" class="output-slot"></div>
 </section>
 
@@ -164,6 +170,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
+  <div id="calcHistory" class="history-bar"></div>
   <div id="calcOutput" class="output-slot"></div>
 </section>
 
@@ -196,6 +203,7 @@ window.MathJax = {
       </label>
     </div>
   </details>
+  <div id="linalgHistory" class="history-bar"></div>
   <div id="linalgOutput" class="output-slot"></div>
 </section>
 
@@ -242,7 +250,13 @@ const State = {
     activeTab:"school",
     generating:{school:false, calc:false, linalg:false},
     hotkeysBound:false,
-    taskSeq:0
+    taskSeq:0,
+    historySeq:0,
+    history:{
+        school:[],
+        calc:[],
+        linalg:[]
+    }
 }
 
 const Progress = {
@@ -311,6 +325,73 @@ function renderProgressStats(){
     if(!el) return
     const d = Progress.data
     el.textContent = `Решено сегодня: ${d.solvedToday} | Серия: ${d.streak} | Точность: ${formatAccuracy(d.correctToday, d.checkedToday)}`
+}
+
+function historyLabelForTask(tab, task){
+    if(tab==="school"){
+        const byType = {
+            equation:"Уравнение",
+            inequality:"Неравенство",
+            system:"Система",
+            parameter:"Параметр"
+        }
+        return byType[task.type] || (task.statementTitle || "Задача")
+    }
+    if(tab==="calc"){
+        const title = String(task.title || "Предел")
+        if(title.includes("последовательности")) return "Пределы последовательностей"
+        if(title.includes("функции")) return "Пределы функций"
+        return title
+    }
+    const t = String(task.title || "")
+    if(t.toLowerCase().includes("определитель")) return "Определитель"
+    if(t.toLowerCase().includes("матричное уравнение")) return "Решение Ax=b"
+    if(t.toLowerCase().includes("обратную матрицу")) return "Обратная матрица"
+    return t || "Линал"
+}
+
+function historyHostId(tab){
+    if(tab==="calc") return "calcHistory"
+    if(tab==="linalg") return "linalgHistory"
+    return "schoolHistory"
+}
+
+function renderTaskHistory(tab){
+    const host = document.getElementById(historyHostId(tab))
+    if(!host) return
+    const items = State.history[tab] || []
+    if(!items.length){
+        host.innerHTML = `<div class="history-title">Недавние задачи</div><div class="history-empty">История пуста.</div>`
+        return
+    }
+    const chips = items.map((it)=>`<button class="history-chip" onclick="openHistoryTask('${tab}', ${it.id})">${U.escapeHtml(it.label)}</button>`).join("")
+    host.innerHTML = `<div class="history-title">Недавние задачи</div><div class="history-list">${chips}</div>`
+}
+
+function pushTaskHistory(tab, task){
+    const arr = State.history[tab]
+    if(!arr) return
+    const label = historyLabelForTask(tab, task)
+    const id = ++State.historySeq
+    arr.unshift({id, label, task})
+    if(arr.length>5) arr.length = 5
+    renderTaskHistory(tab)
+}
+
+function openHistoryTask(tab, id){
+    const arr = State.history[tab] || []
+    const entry = arr.find((x)=>x.id===id)
+    if(!entry) return
+    if(tab==="calc"){
+        State.currentCalcTask = entry.task
+        renderCalcTask(entry.task)
+    }else if(tab==="linalg"){
+        State.currentLinalgTask = entry.task
+        renderLinalgTask(entry.task)
+    }else{
+        State.currentSchoolTask = entry.task
+        renderTask(entry.task)
+    }
 }
 
 function registerCheckProgress(task, result){
@@ -3698,6 +3779,7 @@ function generateCalcCore(topicOverride=null){
     const topic = topicOverride || document.getElementById("calcTopic").value
     const task = attachTaskUxMeta(enrichCalcTask(CalcGen.generate(topic)))
     State.currentCalcTask = task
+    pushTaskHistory("calc", task)
     renderCalcTask(task)
 }
 
@@ -3730,6 +3812,7 @@ function generateLinalgCore(topicOverride=null, sizeOverride=null){
     const sizePref = sizeOverride || document.getElementById("linalgSize").value
     const task = attachTaskUxMeta(enrichLinalgTask(LinalgGen.generate(topic, sizePref)))
     State.currentLinalgTask = task
+    pushTaskHistory("linalg", task)
     renderLinalgTask(task)
 }
 
@@ -3774,6 +3857,7 @@ function generateSchoolCore(options={}){
         if(!needsCheckable || task.checkSpec.type!=="none") break
     }
     State.currentSchoolTask = attachTaskUxMeta(task)
+    pushTaskHistory("school", State.currentSchoolTask)
     renderTask(State.currentSchoolTask)
 }
 
@@ -3793,6 +3877,9 @@ if(typeof window!=="undefined"){
     window.addEventListener("load", ()=>{
         Progress.load()
         renderProgressStats()
+        renderTaskHistory("school")
+        renderTaskHistory("calc")
+        renderTaskHistory("linalg")
         switchTab("school")
         generate()
         bindHotkeys()
