@@ -55,6 +55,12 @@ details{margin-top:10px}
 .matrix-tools{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mini-btn{padding:7px 10px;font-size:.85rem;min-width:auto}
 .meta-note{margin-top:8px;color:#b8c0df;font-size:.92rem}
+.flow-stack{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.flow-card{border:1px solid #2f426f;background:#121b3a;border-radius:10px;padding:10px}
+.flow-title{font-weight:700;color:#d8e2ff;margin-bottom:6px}
+.flow-hidden{display:none}
+.flow-actions{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.flow-next{padding:7px 10px;font-size:.85rem;min-width:auto}
 button:disabled{opacity:.68;cursor:not-allowed;transform:none;filter:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
@@ -3170,6 +3176,95 @@ function renderSolutionSteps(steps){
     }).join("")
 }
 
+function extractFirstDidacticStep(steps){
+    if(!Array.isArray(steps)) return ""
+    for(const raw of steps){
+        const line = String(raw ?? "").trim()
+        if(!line) continue
+        if(/^Почему этот способ:/i.test(line)) continue
+        return line
+    }
+    return ""
+}
+
+function revealFlowPart(prefix, part, buttonEl){
+    const idMap = {
+        hint:"FlowHint",
+        idea:"FlowIdea",
+        step1:"FlowStep1",
+        solution:"FlowSolution",
+        answer:"FlowAnswer"
+    }
+    const suffix = idMap[part]
+    if(!suffix) return
+    const section = document.getElementById(`${prefix}${suffix}`)
+    if(!section) return
+    section.classList.remove("flow-hidden")
+    if(buttonEl){
+        buttonEl.disabled = true
+        buttonEl.textContent = "Открыто"
+    }
+    typesetById(`${prefix}Output`)
+}
+
+function renderProgressiveLearningFlow(prefix, options){
+    const hint = U.escapeHtml(options.hintText || "Начните с базовой подсказки.")
+    const idea = U.escapeHtml(options.ideaText || "Сначала определите метод, затем действуйте по шагам.")
+    const step1Text = options.step1Text ? renderSolutionSteps([options.step1Text]) : `<div class="solution-step">Первый шаг не выделен.</div>`
+    const fullSolution = options.solutionHtml || "Решение не задано."
+    const solutionTitle = U.escapeHtml(options.solutionTitle || "Полное решение")
+    const answerHtml = options.answerHtml || ""
+    const hasAnswer = Boolean(answerHtml)
+
+    const answerBlock = hasAnswer ? `
+        <div class="flow-card flow-hidden" id="${prefix}FlowAnswer">
+            <div class="flow-title">Ответ</div>
+            ${answerHtml}
+        </div>
+    ` : ""
+    const solutionNext = hasAnswer
+        ? `<button class="flow-next" onclick="revealFlowPart('${prefix}', 'answer', this)">Показать ответ</button>`
+        : ""
+
+    return `
+    <div class="flow-stack" id="${prefix}FlowStack">
+        <div class="flow-card" id="${prefix}FlowHint">
+            <div class="flow-title">Подсказка</div>
+            <div class="solution-step">${hint}</div>
+            <div class="flow-actions">
+                <button class="flow-next" onclick="revealFlowPart('${prefix}', 'idea', this)">Показать идею</button>
+            </div>
+        </div>
+
+        <div class="flow-card flow-hidden" id="${prefix}FlowIdea">
+            <div class="flow-title">Идея</div>
+            <div class="solution-step">${idea}</div>
+            <div class="flow-actions">
+                <button class="flow-next" onclick="revealFlowPart('${prefix}', 'step1', this)">Показать шаг 1</button>
+            </div>
+        </div>
+
+        <div class="flow-card flow-hidden" id="${prefix}FlowStep1">
+            <div class="flow-title">Шаг 1</div>
+            ${step1Text}
+            <div class="flow-actions">
+                <button class="flow-next" onclick="revealFlowPart('${prefix}', 'solution', this)">Показать полное решение</button>
+            </div>
+        </div>
+
+        <div class="flow-card flow-hidden" id="${prefix}FlowSolution">
+            <div class="flow-title">${solutionTitle}</div>
+            ${fullSolution}
+            <div class="flow-actions">
+                ${solutionNext}
+            </div>
+        </div>
+
+        ${answerBlock}
+    </div>
+    `
+}
+
 function enrichCalcTask(task){
     const tex = String(task.tex || "")
     if(!task.hint){
@@ -3331,7 +3426,16 @@ function buildSchoolCheckSpec(task){
 function renderTask(task){
     const constraints = renderConstraints(task.constraints || [])
     const solutionLines = renderSolutionSteps(task.solution.lines || [])
-    const answer = task.solution.answer ? `<details><summary>Ответ</summary>${U.escapeHtml(task.solution.answer)}</details>` : ""
+    const answerHtml = task.solution.answer ? `<div class="solution-step">${U.escapeHtml(task.solution.answer)}</div>` : ""
+    const step1Text = extractFirstDidacticStep(task.solution.lines || [])
+    const learningFlow = renderProgressiveLearningFlow("school", {
+        hintText:task.hint || "Начните с ОДЗ и структуры выражения.",
+        ideaText:task.idea || "Упростить структуру и свести к стандартному классу задач.",
+        step1Text,
+        solutionHtml:solutionLines,
+        solutionTitle:task.solution.mode==="full" ? "Полное решение" : "План решения",
+        answerHtml
+    })
     const checkSpec = task.checkSpec || {type:"none"}
     const canCheck = checkSpec.type!=="none"
     const checkHelp = canCheck
@@ -3355,11 +3459,8 @@ function renderTask(task){
         ${checkButton}
         <div class="help">${U.escapeHtml(checkHelp)}</div>
         ${checkResult}
-        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Начните с ОДЗ и структуры выражения.")}</details>
-        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Упростить структуру и свести к стандартному классу задач.")}</details>
         ${constraintsBlock}
-        <details><summary>${task.solution.mode==="full" ? "Решение" : "План решения"}</summary>${solutionLines}</details>
-        ${answer}
+        ${learningFlow}
     </div>`
     typesetById("schoolOutput")
     focusFirstAnswerInput("school")
@@ -3375,6 +3476,14 @@ function checkSchoolAnswer(){
 function renderCalcTask(task){
     const answerForm = buildAnswerInputsHtml("calc", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
+    const step1Text = extractFirstDidacticStep(task.solutionLines || [])
+    const learningFlow = renderProgressiveLearningFlow("calc", {
+        hintText:task.hint || "Сведите задачу к стандартному табличному пределу.",
+        ideaText:task.idea || "Выделите ключевую замену и сведите выражение к табличному пределу.",
+        step1Text,
+        solutionHtml:solutionBlock,
+        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
+    })
     document.getElementById("calcOutput").innerHTML = `
     <div class="task">
         <div class="task-title">${U.escapeHtml(task.title)}</div>
@@ -3385,10 +3494,7 @@ function renderCalcTask(task){
         </div>
         <div class="help">Формат: число, десятичное число или дробь (например 3/2).</div>
         <div id="calcCheckResult" class="check-result"></div>
-        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Сведите задачу к стандартному табличному пределу.")}</details>
-        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Выделите ключевую замену и сведите выражение к табличному пределу.")}</details>
-        <details><summary>Решение</summary>${solutionBlock}</details>
-        <details><summary>Показать ответ</summary><div class="math-line">\\(${task.answerTex}\\)</div></details>
+        ${learningFlow}
     </div>`
     typesetById("calcOutput")
     focusFirstAnswerInput("calc")
@@ -3397,6 +3503,14 @@ function renderCalcTask(task){
 function renderLinalgTask(task){
     const answerForm = buildAnswerInputsHtml("linalg", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
+    const step1Text = extractFirstDidacticStep(task.solutionLines || [])
+    const learningFlow = renderProgressiveLearningFlow("linalg", {
+        hintText:task.hint || "Используйте свойства матриц для выбранного типа задачи.",
+        ideaText:task.idea || "Пошагово применяйте элементарные преобразования и фиксируйте промежуточные матрицы.",
+        step1Text,
+        solutionHtml:solutionBlock,
+        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
+    })
     document.getElementById("linalgOutput").innerHTML = `
     <div class="task">
         <div class="task-title">${U.escapeHtml(task.title)}</div>
@@ -3407,10 +3521,7 @@ function renderLinalgTask(task){
         </div>
         <div class="help">${U.escapeHtml(task.help || "Введите ответ в удобном формате.")}</div>
         <div id="linalgCheckResult" class="check-result"></div>
-        <details><summary>Подсказка</summary>${U.escapeHtml(task.hint || "Используйте свойства матриц для выбранного типа задачи.")}</details>
-        <details><summary>Идея</summary>${U.escapeHtml(task.idea || "Пошагово применяйте элементарные преобразования и фиксируйте промежуточные матрицы.")}</details>
-        <details><summary>Решение</summary>${solutionBlock}</details>
-        <details><summary>Показать ответ</summary><div class="math-line">\\(${task.answerTex}\\)</div></details>
+        ${learningFlow}
     </div>`
     typesetById("linalgOutput")
     focusFirstAnswerInput("linalg")
