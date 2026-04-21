@@ -24,6 +24,7 @@ details{margin-top:10px}
 .solution-step{margin:8px 0;line-height:1.45}
 .solution-gap{height:12px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.global-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:6px 0 8px}
 .progress-bar{margin:10px 0 6px;padding:10px 12px;border:1px solid #2f426f;background:#121b3a;border-radius:10px;color:#d6e0ff;font-size:.92rem}
 .history-title{font-size:.82rem;color:#c6d5ff;margin-bottom:6px;font-weight:700}
 .history-list{display:flex;flex-wrap:wrap;gap:8px}
@@ -33,10 +34,10 @@ details{margin-top:10px}
 .control-item{display:flex;flex-direction:column;gap:6px;min-width:170px}
 .control-item span{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9fb4ff}
 .gen-btn{min-width:170px}
+.gen-btn-big{min-width:240px;padding:12px 18px;font-size:1.06rem}
 .gen-status{min-height:20px;color:#b8c7ff;font-size:.92rem;display:flex;align-items:center;gap:8px}
-.panel-toolbar{display:flex;justify-content:flex-end;align-items:center;margin:8px 0 10px}
-.panel-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
-.top-popover{position:relative}
+.panel-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 10px}
+.top-popover{position:relative;margin-top:0}
 .top-popover>summary{list-style:none;cursor:pointer;padding:7px 10px;border-radius:999px;border:1px solid #3f5388;background:#121b3a;color:#dce6ff;font-size:.84rem;font-weight:700}
 .top-popover>summary::-webkit-details-marker{display:none}
 .top-popover[open]>summary{border-color:#6b8ff2;background:#1a2852}
@@ -46,6 +47,7 @@ details{margin-top:10px}
 .settings-popover .control-bar{margin:0;display:grid;gap:10px}
 .settings-popover .control-item{min-width:0}
 .settings-popover select{width:100%}
+.settings-group{display:none}
 .spinner{width:13px;height:13px;border:2px solid #6f89d8;border-top-color:transparent;border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
 .tab-btn{border:1px solid #445;cursor:pointer;background:#1a2040;color:#eef;padding:9px 13px;border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:190px}
 .tab-btn.active{background:#2a3561;border-color:#7aa2ff}
@@ -98,6 +100,86 @@ window.MathJax = {
 <body>
 
 <h1>Генератор задач (дерево выражений v2)</h1>
+<div class="global-toolbar">
+  <details class="top-popover">
+    <summary>История</summary>
+    <div class="popover-body history-popover">
+      <div class="history-title" id="historyTitle">Недавние задачи</div>
+      <div id="globalHistory"></div>
+    </div>
+  </details>
+  <details class="top-popover">
+    <summary>Настройки</summary>
+    <div class="popover-body settings-popover">
+      <div class="settings-group" data-tab="school">
+        <div class="control-bar">
+          <label class="control-item">
+            <span>Сложность</span>
+            <select id="level">
+            <option value="1">Лёгкий</option>
+            <option value="2">Средний</option>
+            <option value="3">Сложный</option>
+            <option value="4">Хард</option>
+            </select>
+          </label>
+          <label class="control-item">
+            <span>Тип задачи</span>
+            <select id="taskType">
+            <option value="auto">Авто тип</option>
+            <option value="equation">Уравнение</option>
+            <option value="inequality">Неравенство</option>
+            <option value="system">Система</option>
+            <option value="parameter">С параметром</option>
+            </select>
+          </label>
+          <label class="control-item">
+            <span>Режим генерации</span>
+            <select id="genMode">
+            <option value="safe">Надёжный</option>
+            <option value="balanced" selected>Сбалансированный</option>
+            <option value="edgy">Рискованный</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="settings-group" data-tab="calc">
+        <div class="control-bar">
+          <label class="control-item">
+            <span>Тема</span>
+            <select id="calcTopic">
+              <option value="auto">Авто тема</option>
+              <option value="sequence">Пределы последовательностей</option>
+              <option value="function">Пределы функций</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="settings-group" data-tab="linalg">
+        <div class="control-bar">
+          <label class="control-item">
+            <span>Тематика</span>
+            <select id="linalgTopic">
+              <option value="auto">Авто тема</option>
+              <option value="det">Определитель</option>
+              <option value="solve">Решение Ax=b</option>
+              <option value="inverse">Обратная матрица</option>
+            </select>
+          </label>
+          <label class="control-item">
+            <span>Размер матрицы</span>
+            <select id="linalgSize">
+              <option value="auto">Авто размер</option>
+              <option value="2">2x2</option>
+              <option value="3">3x3</option>
+              <option value="4">4x4</option>
+              <option value="5">5x5</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
 <div class="progress-bar" id="progressStats">Решено сегодня: 0 | Серия: 0 | Точность: —</div>
 
 <div class="tabs">
@@ -117,122 +199,24 @@ window.MathJax = {
 
 <section class="tab-panel active" id="tab-school">
   <div class="panel-toolbar">
-    <div class="panel-actions">
-      <div class="gen-status" id="statusSchool" aria-live="polite"></div>
-      <details class="top-popover">
-        <summary>История</summary>
-        <div class="popover-body history-popover">
-          <div id="schoolHistory"></div>
-        </div>
-      </details>
-      <details class="top-popover">
-        <summary>Настройки</summary>
-        <div class="popover-body settings-popover">
-          <div class="control-bar">
-            <label class="control-item">
-              <span>Сложность</span>
-              <select id="level">
-              <option value="1">Лёгкий</option>
-              <option value="2">Средний</option>
-              <option value="3">Сложный</option>
-              <option value="4">Хард</option>
-              </select>
-            </label>
-
-            <label class="control-item">
-              <span>Тип задачи</span>
-              <select id="taskType">
-              <option value="auto">Авто тип</option>
-              <option value="equation">Уравнение</option>
-              <option value="inequality">Неравенство</option>
-              <option value="system">Система</option>
-              <option value="parameter">С параметром</option>
-              </select>
-            </label>
-
-            <label class="control-item">
-              <span>Режим генерации</span>
-              <select id="genMode">
-              <option value="safe">Надёжный</option>
-              <option value="balanced" selected>Сбалансированный</option>
-              <option value="edgy">Рискованный</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </details>
-    </div>
+    <button class="gen-btn gen-btn-big" id="generateBtnSchool" onclick="generate()">Новая задача</button>
+    <div class="gen-status" id="statusSchool" aria-live="polite"></div>
   </div>
   <div id="schoolOutput" class="output-slot"></div>
 </section>
 
 <section class="tab-panel" id="tab-calc">
   <div class="panel-toolbar">
-    <div class="panel-actions">
-      <div class="gen-status" id="statusCalc" aria-live="polite"></div>
-      <details class="top-popover">
-        <summary>История</summary>
-        <div class="popover-body history-popover">
-          <div id="calcHistory"></div>
-        </div>
-      </details>
-      <details class="top-popover">
-        <summary>Настройки</summary>
-        <div class="popover-body settings-popover">
-          <div class="control-bar">
-            <label class="control-item">
-              <span>Тема</span>
-              <select id="calcTopic">
-                <option value="auto">Авто тема</option>
-                <option value="sequence">Пределы последовательностей</option>
-                <option value="function">Пределы функций</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </details>
-    </div>
+    <button class="gen-btn gen-btn-big" id="generateBtnCalc" onclick="generateCalc()">Новая задача</button>
+    <div class="gen-status" id="statusCalc" aria-live="polite"></div>
   </div>
   <div id="calcOutput" class="output-slot"></div>
 </section>
 
 <section class="tab-panel" id="tab-linalg">
   <div class="panel-toolbar">
-    <div class="panel-actions">
-      <div class="gen-status" id="statusLinalg" aria-live="polite"></div>
-      <details class="top-popover">
-        <summary>История</summary>
-        <div class="popover-body history-popover">
-          <div id="linalgHistory"></div>
-        </div>
-      </details>
-      <details class="top-popover">
-        <summary>Настройки</summary>
-        <div class="popover-body settings-popover">
-          <div class="control-bar">
-            <label class="control-item">
-              <span>Тематика</span>
-              <select id="linalgTopic">
-                <option value="auto">Авто тема</option>
-                <option value="det">Определитель</option>
-                <option value="solve">Решение Ax=b</option>
-                <option value="inverse">Обратная матрица</option>
-              </select>
-            </label>
-            <label class="control-item">
-              <span>Размер матрицы</span>
-              <select id="linalgSize">
-                <option value="auto">Авто размер</option>
-                <option value="2">2x2</option>
-                <option value="3">3x3</option>
-                <option value="4">4x4</option>
-                <option value="5">5x5</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </details>
-    </div>
+    <button class="gen-btn gen-btn-big" id="generateBtnLinalg" onclick="generateLinalg()">Новая задача</button>
+    <div class="gen-status" id="statusLinalg" aria-live="polite"></div>
   </div>
   <div id="linalgOutput" class="output-slot"></div>
 </section>
@@ -380,15 +364,19 @@ function historyLabelForTask(tab, task){
     return t || "Линал"
 }
 
-function historyHostId(tab){
-    if(tab==="calc") return "calcHistory"
-    if(tab==="linalg") return "linalgHistory"
-    return "schoolHistory"
-}
-
 function renderTaskHistory(tab){
-    const host = document.getElementById(historyHostId(tab))
+    if(tab!==State.activeTab) return
+    const host = document.getElementById("globalHistory")
     if(!host) return
+    const title = document.getElementById("historyTitle")
+    if(title){
+        const byTab = {
+            school:"Недавние школьные задачи",
+            calc:"Недавние задачи по анализу",
+            linalg:"Недавние задачи по линалу"
+        }
+        title.textContent = byTab[tab] || "Недавние задачи"
+    }
     const items = State.history[tab] || []
     if(!items.length){
         host.innerHTML = `<div class="history-empty">Пока пусто.</div>`
@@ -405,7 +393,7 @@ function pushTaskHistory(tab, task){
     const id = ++State.historySeq
     arr.unshift({id, label, task})
     if(arr.length>5) arr.length = 5
-    renderTaskHistory(tab)
+    if(tab===State.activeTab) renderTaskHistory(tab)
 }
 
 function openHistoryTask(tab, id){
@@ -413,6 +401,7 @@ function openHistoryTask(tab, id){
     const entry = arr.find((x)=>x.id===id)
     if(!entry) return
     closeOpenPopovers(null)
+    switchTab(tab, true)
     if(tab==="calc"){
         State.currentCalcTask = entry.task
         renderCalcTask(entry.task)
@@ -423,6 +412,14 @@ function openHistoryTask(tab, id){
         State.currentSchoolTask = entry.task
         renderTask(entry.task)
     }
+}
+
+function updateSettingsGroupVisibility(){
+    if(typeof document==="undefined") return
+    document.querySelectorAll(".settings-group").forEach((node)=>{
+        const tab = String(node.getAttribute("data-tab") || "")
+        node.style.display = tab===State.activeTab ? "block" : "none"
+    })
 }
 
 function registerCheckProgress(task, result){
@@ -448,7 +445,7 @@ function registerCheckProgress(task, result){
     renderProgressStats()
 }
 
-function switchTab(tab){
+function switchTab(tab, skipAutoGenerate=false){
     closeOpenPopovers(null)
     const mapping = {
         school:["tab-school","tabBtnSchool"],
@@ -467,8 +464,12 @@ function switchTab(tab){
     if(panel) panel.classList.add("active")
     if(btn) btn.classList.add("active")
     State.activeTab = tab in mapping ? tab : "school"
-    if(State.activeTab==="calc" && !State.currentCalcTask && !State.generating.calc) generateCalc()
-    if(State.activeTab==="linalg" && !State.currentLinalgTask && !State.generating.linalg) generateLinalg()
+    updateSettingsGroupVisibility()
+    renderTaskHistory(State.activeTab)
+    if(!skipAutoGenerate){
+        if(State.activeTab==="calc" && !State.currentCalcTask && !State.generating.calc) generateCalc()
+        if(State.activeTab==="linalg" && !State.currentLinalgTask && !State.generating.linalg) generateLinalg()
+    }
 }
 
 function setGenerating(tab, busy){
@@ -3447,7 +3448,6 @@ function extractFirstDidacticStep(steps){
 function renderLearningSections(prefix, options){
     const hint = U.escapeHtml(options.hintText || "Начните с базовой подсказки.")
     const idea = U.escapeHtml(options.ideaText || "Сначала определите метод, затем действуйте по шагам.")
-    const step1Text = options.step1Text ? renderSolutionSteps([options.step1Text]) : `<div class="solution-step">Первый шаг не выделен.</div>`
     const fullSolution = options.solutionHtml || "Решение не задано."
     const solutionTitle = U.escapeHtml(options.solutionTitle || "Полное решение")
     const answerHtml = options.answerHtml || ""
@@ -3466,13 +3466,6 @@ function renderLearningSections(prefix, options){
             <summary>Идея</summary>
             <div class="learn-body">
                 <div class="solution-step">${idea}</div>
-            </div>
-        </details>
-
-        <details class="learn-item" id="${prefix}LearnStep1">
-            <summary>Шаг 1</summary>
-            <div class="learn-body">
-                ${step1Text}
             </div>
         </details>
 
@@ -3675,16 +3668,13 @@ function buildSchoolCheckSpec(task){
 }
 
 function renderTask(task){
-    const constraints = renderConstraints(task.constraints || [])
     const solutionLines = renderSolutionSteps(task.solution.lines || [])
     const answerHtml = task.solution.answer ? `<div class="solution-step">${U.escapeHtml(task.solution.answer)}</div>` : ""
-    const step1Text = extractFirstDidacticStep(task.solution.lines || [])
     const checkSpec = task.checkSpec || {type:"none"}
     const canCheck = checkSpec.type!=="none"
     const learningFlow = renderLearningSections("school", {
         hintText:task.hint || "Начните с ОДЗ и структуры выражения.",
         ideaText:task.idea || "Упростить структуру и свести к стандартному классу задач.",
-        step1Text,
         solutionHtml:solutionLines,
         solutionTitle:task.solution.mode==="full" ? "Полное решение" : "План решения",
         answerHtml
@@ -3696,19 +3686,9 @@ function renderTask(task){
     const checkButton = canCheck ? `
         <div class="answer-actions">
             <button onclick="checkSchoolAnswer()">Проверить себя</button>
-            <button onclick="generateSchoolSimilar()">Ещё похожая</button>
-            <button id="generateBtnSchool" onclick="generate()">Новая задача</button>
         </div>
-    ` : `
-        <div class="answer-actions">
-            <button onclick="generateSchoolSimilar()">Ещё похожая</button>
-            <button id="generateBtnSchool" onclick="generate()">Новая задача</button>
-        </div>
-    `
+    ` : ``
     const checkResult = canCheck ? `<div id="schoolCheckResult" class="check-result"></div>` : ""
-    const constraintsBlock = (task.constraints && task.constraints.length)
-        ? `<details><summary>ОДЗ / ограничения</summary>${constraints}</details>`
-        : ""
     document.getElementById("schoolOutput").innerHTML = `
     <div class="task">
         <div class="task-title">${U.escapeHtml(task.statementTitle || "Условие:")}</div>
@@ -3717,7 +3697,6 @@ function renderTask(task){
         ${checkButton}
         <div class="help">${U.escapeHtml(checkHelp)}</div>
         ${checkResult}
-        ${constraintsBlock}
         ${learningFlow}
     </div>`
     typesetById("schoolOutput")
@@ -3740,11 +3719,9 @@ function checkSchoolAnswer(){
 function renderCalcTask(task){
     const answerForm = buildAnswerInputsHtml("calc", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
-    const step1Text = extractFirstDidacticStep(task.solutionLines || [])
     const learningFlow = renderLearningSections("calc", {
         hintText:task.hint || "Сведите задачу к стандартному табличному пределу.",
         ideaText:task.idea || "Выделите ключевую замену и сведите выражение к табличному пределу.",
-        step1Text,
         solutionHtml:solutionBlock,
         answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
     })
@@ -3755,8 +3732,6 @@ function renderCalcTask(task){
         ${answerForm}
         <div class="answer-actions">
             <button onclick="checkCalcAnswer()">Проверить себя</button>
-            <button onclick="generateCalcSimilar()">Ещё похожая</button>
-            <button id="generateBtnCalc" onclick="generateCalc()">Новая задача</button>
         </div>
         <div class="help">Формат: число, десятичное число или дробь (например 3/2).</div>
         <div id="calcCheckResult" class="check-result"></div>
@@ -3769,11 +3744,9 @@ function renderCalcTask(task){
 function renderLinalgTask(task){
     const answerForm = buildAnswerInputsHtml("linalg", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
-    const step1Text = extractFirstDidacticStep(task.solutionLines || [])
     const learningFlow = renderLearningSections("linalg", {
         hintText:task.hint || "Используйте свойства матриц для выбранного типа задачи.",
         ideaText:task.idea || "Пошагово применяйте элементарные преобразования и фиксируйте промежуточные матрицы.",
-        step1Text,
         solutionHtml:solutionBlock,
         answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
     })
@@ -3784,8 +3757,6 @@ function renderLinalgTask(task){
         ${answerForm}
         <div class="answer-actions">
             <button onclick="checkLinalgAnswer()">Проверить себя</button>
-            <button onclick="generateLinalgSimilar()">Ещё похожая</button>
-            <button id="generateBtnLinalg" onclick="generateLinalg()">Новая задача</button>
         </div>
         <div class="help">${U.escapeHtml(task.help || "Введите ответ в удобном формате.")}</div>
         <div id="linalgCheckResult" class="check-result"></div>
@@ -3910,9 +3881,6 @@ if(typeof window!=="undefined"){
     window.addEventListener("load", ()=>{
         Progress.load()
         renderProgressStats()
-        renderTaskHistory("school")
-        renderTaskHistory("calc")
-        renderTaskHistory("linalg")
         bindTopPopovers()
         switchTab("school")
         generate()
