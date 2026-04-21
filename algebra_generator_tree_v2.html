@@ -74,6 +74,7 @@ details{margin-top:10px}
 .flow-hidden{display:none}
 .flow-actions{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
 .flow-next{padding:7px 10px;font-size:.85rem;min-width:auto}
+.flow-note{font-size:.83rem;color:#9fb4e8;align-self:center}
 button:disabled{opacity:.68;cursor:not-allowed;transform:none;filter:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes skeletonPulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
@@ -3426,6 +3427,18 @@ function revealNextFlowAfterWrong(prefix){
     return null
 }
 
+function unlockAnswerRevealIfReady(prefix, task, checkSpec){
+    if(!task || !task._uxMeta || !task._uxMeta.firstCheckDone) return
+    if(checkSpec && checkSpec.type==="none") return
+    const btn = document.getElementById(`${prefix}RevealAnswerBtn`)
+    if(!btn || !btn.disabled) return
+    btn.disabled = false
+    btn.textContent = "Показать ответ"
+    btn.removeAttribute("title")
+    const note = document.getElementById(`${prefix}AnswerLockNote`)
+    if(note) note.remove()
+}
+
 function renderProgressiveLearningFlow(prefix, options){
     const hint = U.escapeHtml(options.hintText || "Начните с базовой подсказки.")
     const idea = U.escapeHtml(options.ideaText || "Сначала определите метод, затем действуйте по шагам.")
@@ -3434,6 +3447,8 @@ function renderProgressiveLearningFlow(prefix, options){
     const solutionTitle = U.escapeHtml(options.solutionTitle || "Полное решение")
     const answerHtml = options.answerHtml || ""
     const hasAnswer = Boolean(answerHtml)
+    const allowAnswerNow = options.allowAnswerNow===undefined ? true : Boolean(options.allowAnswerNow)
+    const answerLockNote = U.escapeHtml(options.answerLockNote || "Ответ откроется после первой проверки.")
 
     const answerBlock = hasAnswer ? `
         <div class="flow-card flow-hidden" id="${prefix}FlowAnswer">
@@ -3442,7 +3457,9 @@ function renderProgressiveLearningFlow(prefix, options){
         </div>
     ` : ""
     const solutionNext = hasAnswer
-        ? `<button class="flow-next" onclick="revealFlowPart('${prefix}', 'answer', this)">Показать ответ</button>`
+        ? (allowAnswerNow
+            ? `<button class="flow-next" id="${prefix}RevealAnswerBtn" onclick="revealFlowPart('${prefix}', 'answer', this)">Показать ответ</button>`
+            : `<button class="flow-next" id="${prefix}RevealAnswerBtn" disabled title="${answerLockNote}" onclick="revealFlowPart('${prefix}', 'answer', this)">Показать ответ</button><div class="flow-note" id="${prefix}AnswerLockNote">${answerLockNote}</div>`)
         : ""
 
     return `
@@ -3647,16 +3664,19 @@ function renderTask(task){
     const solutionLines = renderSolutionSteps(task.solution.lines || [])
     const answerHtml = task.solution.answer ? `<div class="solution-step">${U.escapeHtml(task.solution.answer)}</div>` : ""
     const step1Text = extractFirstDidacticStep(task.solution.lines || [])
+    const checkSpec = task.checkSpec || {type:"none"}
+    const canCheck = checkSpec.type!=="none"
+    const allowAnswerNow = !canCheck || Boolean(task._uxMeta && task._uxMeta.firstCheckDone)
     const learningFlow = renderProgressiveLearningFlow("school", {
         hintText:task.hint || "Начните с ОДЗ и структуры выражения.",
         ideaText:task.idea || "Упростить структуру и свести к стандартному классу задач.",
         step1Text,
         solutionHtml:solutionLines,
         solutionTitle:task.solution.mode==="full" ? "Полное решение" : "План решения",
-        answerHtml
+        answerHtml,
+        allowAnswerNow,
+        answerLockNote:"Ответ откроется после первой проверки."
     })
-    const checkSpec = task.checkSpec || {type:"none"}
-    const canCheck = checkSpec.type!=="none"
     const checkHelp = canCheck
         ? (checkSpec.help || "Введите ответ и нажмите «Проверить себя».")
         : "Эта задача генерируется без авто-проверки. Можно свериться с решением ниже."
@@ -3702,18 +3722,23 @@ function checkSchoolAnswer(){
     }
     setCheckResult("schoolCheckResult", result)
     registerCheckProgress(State.currentSchoolTask, result)
+    unlockAnswerRevealIfReady("school", State.currentSchoolTask, State.currentSchoolTask.checkSpec)
 }
 
 function renderCalcTask(task){
     const answerForm = buildAnswerInputsHtml("calc", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
     const step1Text = extractFirstDidacticStep(task.solutionLines || [])
+    const canCheck = task.checkSpec && task.checkSpec.type!=="none"
+    const allowAnswerNow = !canCheck || Boolean(task._uxMeta && task._uxMeta.firstCheckDone)
     const learningFlow = renderProgressiveLearningFlow("calc", {
         hintText:task.hint || "Сведите задачу к стандартному табличному пределу.",
         ideaText:task.idea || "Выделите ключевую замену и сведите выражение к табличному пределу.",
         step1Text,
         solutionHtml:solutionBlock,
-        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
+        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`,
+        allowAnswerNow,
+        answerLockNote:"Ответ откроется после первой проверки."
     })
     document.getElementById("calcOutput").innerHTML = `
     <div class="task">
@@ -3736,12 +3761,16 @@ function renderLinalgTask(task){
     const answerForm = buildAnswerInputsHtml("linalg", task.checkSpec)
     const solutionBlock = renderSolutionSteps(task.solutionLines)
     const step1Text = extractFirstDidacticStep(task.solutionLines || [])
+    const canCheck = task.checkSpec && task.checkSpec.type!=="none"
+    const allowAnswerNow = !canCheck || Boolean(task._uxMeta && task._uxMeta.firstCheckDone)
     const learningFlow = renderProgressiveLearningFlow("linalg", {
         hintText:task.hint || "Используйте свойства матриц для выбранного типа задачи.",
         ideaText:task.idea || "Пошагово применяйте элементарные преобразования и фиксируйте промежуточные матрицы.",
         step1Text,
         solutionHtml:solutionBlock,
-        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`
+        answerHtml:`<div class="math-line">\\(${task.answerTex}\\)</div>`,
+        allowAnswerNow,
+        answerLockNote:"Ответ откроется после первой проверки."
     })
     document.getElementById("linalgOutput").innerHTML = `
     <div class="task">
@@ -3805,6 +3834,7 @@ function checkCalcAnswer(){
     }
     setCheckResult("calcCheckResult", result)
     registerCheckProgress(State.currentCalcTask, result)
+    unlockAnswerRevealIfReady("calc", State.currentCalcTask, State.currentCalcTask.checkSpec)
 }
 
 function generateLinalgCore(topicOverride=null, sizeOverride=null){
@@ -3839,6 +3869,7 @@ function checkLinalgAnswer(){
     }
     setCheckResult("linalgCheckResult", result)
     registerCheckProgress(State.currentLinalgTask, result)
+    unlockAnswerRevealIfReady("linalg", State.currentLinalgTask, State.currentLinalgTask.checkSpec)
 }
 
 function generateSchoolCore(options={}){
