@@ -713,7 +713,10 @@ function buildAnswerInputsHtml(prefix, spec){
         return `<div class="answer-form"><div class="answer-grid">${item(label, `${prefix}__n`, "число / дробь")}</div></div>`
     }
 
-    return `<div class="answer-form"><div class="answer-grid">${item("Ответ", `${prefix}__t`, "свободный формат")}</div></div>`
+    const textSample = /[()\[\]∞∪]|\\cup/.test(String(s.value || ""))
+        ? "интервалы, например: (-∞;2]∪[5;+∞)"
+        : "свободный формат"
+    return `<div class="answer-form"><div class="answer-grid">${item("Ответ", `${prefix}__t`, textSample)}</div></div>`
 }
 
 function collectAnswerInput(prefix, spec){
@@ -3329,6 +3332,19 @@ function revealFlowPart(prefix, part, buttonEl){
     typesetById(`${prefix}Output`)
 }
 
+function revealNextFlowAfterWrong(prefix){
+    const order = ["idea","step1","solution"]
+    for(const part of order){
+        const suffix = part==="idea" ? "FlowIdea" : (part==="step1" ? "FlowStep1" : "FlowSolution")
+        const el = document.getElementById(`${prefix}${suffix}`)
+        if(el && el.classList && el.classList.contains("flow-hidden")){
+            revealFlowPart(prefix, part)
+            return part
+        }
+    }
+    return null
+}
+
 function renderProgressiveLearningFlow(prefix, options){
     const hint = U.escapeHtml(options.hintText || "Начните с базовой подсказки.")
     const idea = U.escapeHtml(options.ideaText || "Сначала определите метод, затем действуйте по шагам.")
@@ -3597,6 +3613,12 @@ function checkSchoolAnswer(){
     if(!State.currentSchoolTask) return
     const raw = collectAnswerInput("school", State.currentSchoolTask.checkSpec)
     const result = checkBySpec(State.currentSchoolTask.checkSpec, raw)
+    if(!result.ok){
+        const opened = revealNextFlowAfterWrong("school")
+        if(opened==="idea") result.message += " Открыл блок «Идея»."
+        else if(opened==="step1") result.message += " Открыл блок «Шаг 1»."
+        else if(opened==="solution") result.message += " Открыл блок «Полное решение»."
+    }
     setCheckResult("schoolCheckResult", result)
     registerCheckProgress(State.currentSchoolTask, result)
 }
@@ -3693,6 +3715,12 @@ function checkCalcAnswer(){
     if(!State.currentCalcTask) return
     const raw = collectAnswerInput("calc", State.currentCalcTask.checkSpec)
     const result = checkBySpec(State.currentCalcTask.checkSpec, raw)
+    if(!result.ok){
+        const opened = revealNextFlowAfterWrong("calc")
+        if(opened==="idea") result.message += " Открыл блок «Идея»."
+        else if(opened==="step1") result.message += " Открыл блок «Шаг 1»."
+        else if(opened==="solution") result.message += " Открыл блок «Полное решение»."
+    }
     setCheckResult("calcCheckResult", result)
     registerCheckProgress(State.currentCalcTask, result)
 }
@@ -3720,6 +3748,12 @@ function checkLinalgAnswer(){
     if(!State.currentLinalgTask) return
     const raw = collectAnswerInput("linalg", State.currentLinalgTask.checkSpec)
     const result = checkBySpec(State.currentLinalgTask.checkSpec, raw)
+    if(!result.ok){
+        const opened = revealNextFlowAfterWrong("linalg")
+        if(opened==="idea") result.message += " Открыл блок «Идея»."
+        else if(opened==="step1") result.message += " Открыл блок «Шаг 1»."
+        else if(opened==="solution") result.message += " Открыл блок «Полное решение»."
+    }
     setCheckResult("linalgCheckResult", result)
     registerCheckProgress(State.currentLinalgTask, result)
 }
