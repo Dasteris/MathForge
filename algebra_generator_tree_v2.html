@@ -24,6 +24,7 @@ details{margin-top:10px}
 .solution-step{margin:8px 0;line-height:1.45}
 .solution-gap{height:12px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.progress-bar{margin:10px 0 6px;padding:10px 12px;border:1px solid #2f426f;background:#121b3a;border-radius:10px;color:#d6e0ff;font-size:.92rem}
 .control-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0 12px}
 .control-item{display:flex;flex-direction:column;gap:6px;min-width:170px}
 .control-item span{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9fb4ff}
@@ -86,6 +87,7 @@ window.MathJax = {
 <body>
 
 <h1>Генератор задач (дерево выражений v2)</h1>
+<div class="progress-bar" id="progressStats">Решено сегодня: 0 | Серия: 0 | Точность: —</div>
 
 <div class="tabs">
   <button class="tab-btn active" id="tabBtnSchool" onclick="switchTab('school')">
@@ -239,7 +241,99 @@ const State = {
     currentLinalgTask:null,
     activeTab:"school",
     generating:{school:false, calc:false, linalg:false},
-    hotkeysBound:false
+    hotkeysBound:false,
+    taskSeq:0
+}
+
+const Progress = {
+    storageKey:"algebra_gen_progress_v1",
+    data:{
+        day:"",
+        solvedToday:0,
+        checkedToday:0,
+        correctToday:0,
+        streak:0
+    },
+    dayKey(){
+        const d = new Date()
+        const m = String(d.getMonth()+1).padStart(2,"0")
+        const day = String(d.getDate()).padStart(2,"0")
+        return `${d.getFullYear()}-${m}-${day}`
+    },
+    ensureDay(){
+        const key = this.dayKey()
+        if(this.data.day===key) return
+        this.data = {day:key, solvedToday:0, checkedToday:0, correctToday:0, streak:0}
+        this.save()
+    },
+    load(){
+        try{
+            if(typeof localStorage==="undefined") return
+            const raw = localStorage.getItem(this.storageKey)
+            if(!raw) return
+            const parsed = JSON.parse(raw)
+            if(!parsed || typeof parsed!=="object") return
+            this.data = {
+                day:String(parsed.day || ""),
+                solvedToday:Number(parsed.solvedToday || 0),
+                checkedToday:Number(parsed.checkedToday || 0),
+                correctToday:Number(parsed.correctToday || 0),
+                streak:Number(parsed.streak || 0)
+            }
+        }catch(_){}
+    },
+    save(){
+        try{
+            if(typeof localStorage==="undefined") return
+            localStorage.setItem(this.storageKey, JSON.stringify(this.data))
+        }catch(_){}
+    }
+}
+
+function attachTaskUxMeta(task){
+    if(!task || typeof task!=="object") return task
+    task._uxMeta = {
+        id: ++State.taskSeq,
+        firstCheckDone:false,
+        solved:false
+    }
+    return task
+}
+
+function formatAccuracy(correct, checked){
+    if(!checked) return "—"
+    return `${Math.round((correct/checked)*100)}%`
+}
+
+function renderProgressStats(){
+    Progress.ensureDay()
+    const el = document.getElementById("progressStats")
+    if(!el) return
+    const d = Progress.data
+    el.textContent = `Решено сегодня: ${d.solvedToday} | Серия: ${d.streak} | Точность: ${formatAccuracy(d.correctToday, d.checkedToday)}`
+}
+
+function registerCheckProgress(task, result){
+    if(!task || !result) return
+    Progress.ensureDay()
+    const meta = task._uxMeta || (task._uxMeta = {id: ++State.taskSeq, firstCheckDone:false, solved:false})
+    const ok = Boolean(result.ok)
+    if(!meta.firstCheckDone){
+        meta.firstCheckDone = true
+        Progress.data.checkedToday += 1
+        if(ok){
+            Progress.data.correctToday += 1
+            Progress.data.streak += 1
+        }else{
+            Progress.data.streak = 0
+        }
+    }
+    if(ok && !meta.solved){
+        meta.solved = true
+        Progress.data.solvedToday += 1
+    }
+    Progress.save()
+    renderProgressStats()
 }
 
 function switchTab(tab){
@@ -3504,6 +3598,7 @@ function checkSchoolAnswer(){
     const raw = collectAnswerInput("school", State.currentSchoolTask.checkSpec)
     const result = checkBySpec(State.currentSchoolTask.checkSpec, raw)
     setCheckResult("schoolCheckResult", result)
+    registerCheckProgress(State.currentSchoolTask, result)
 }
 
 function renderCalcTask(task){
@@ -3579,7 +3674,7 @@ function detectLinalgTopic(task){
 
 function generateCalcCore(topicOverride=null){
     const topic = topicOverride || document.getElementById("calcTopic").value
-    const task = enrichCalcTask(CalcGen.generate(topic))
+    const task = attachTaskUxMeta(enrichCalcTask(CalcGen.generate(topic)))
     State.currentCalcTask = task
     renderCalcTask(task)
 }
@@ -3599,12 +3694,13 @@ function checkCalcAnswer(){
     const raw = collectAnswerInput("calc", State.currentCalcTask.checkSpec)
     const result = checkBySpec(State.currentCalcTask.checkSpec, raw)
     setCheckResult("calcCheckResult", result)
+    registerCheckProgress(State.currentCalcTask, result)
 }
 
 function generateLinalgCore(topicOverride=null, sizeOverride=null){
     const topic = topicOverride || document.getElementById("linalgTopic").value
     const sizePref = sizeOverride || document.getElementById("linalgSize").value
-    const task = enrichLinalgTask(LinalgGen.generate(topic, sizePref))
+    const task = attachTaskUxMeta(enrichLinalgTask(LinalgGen.generate(topic, sizePref)))
     State.currentLinalgTask = task
     renderLinalgTask(task)
 }
@@ -3625,6 +3721,7 @@ function checkLinalgAnswer(){
     const raw = collectAnswerInput("linalg", State.currentLinalgTask.checkSpec)
     const result = checkBySpec(State.currentLinalgTask.checkSpec, raw)
     setCheckResult("linalgCheckResult", result)
+    registerCheckProgress(State.currentLinalgTask, result)
 }
 
 function generateSchoolCore(options={}){
@@ -3642,8 +3739,8 @@ function generateSchoolCore(options={}){
         const needsCheckable = task.type==="equation" || forcedType==="equation"
         if(!needsCheckable || task.checkSpec.type!=="none") break
     }
-    State.currentSchoolTask = task
-    renderTask(task)
+    State.currentSchoolTask = attachTaskUxMeta(task)
+    renderTask(State.currentSchoolTask)
 }
 
 function generate(){
@@ -3660,6 +3757,8 @@ function generateSchoolSimilar(){
 
 if(typeof window!=="undefined"){
     window.addEventListener("load", ()=>{
+        Progress.load()
+        renderProgressStats()
         switchTab("school")
         generate()
         bindHotkeys()
