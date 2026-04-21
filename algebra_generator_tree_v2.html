@@ -1220,7 +1220,11 @@ const CalcGen = {
         return v>=0 ? `+${v}` : `${v}`
     },
     sequenceTask(){
-        const variant = U.pick(["ratioLinear","ratioQuadratic","rootMinusN","rootDifference","geom","nOverN","oneOverN"])
+        const variant = U.pick([
+            "ratioLinear","ratioQuadratic","rootMinusN","rootDifference","geom","nOverN","oneOverN",
+            "expClassic","expScaled","ratioPower","nLnOnePlus","lnOverN","nthRootPoly",
+            "geomWithN","arctanSeq","rootOnePlus"
+        ])
         if(variant==="ratioLinear"){
             const a = ExprGen.nonZero(12), b = U.rand(-25,25), c = ExprGen.nonZero(12), d = U.rand(-25,25)
             const limit = a/c
@@ -1327,6 +1331,173 @@ const CalcGen = {
                 ]
             }
         }
+        if(variant==="expClassic"){
+            const a = U.pick([-3,-2,-1,1,2,3,4])
+            const value = Math.exp(a)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(1+\\frac{${a}}{n}\\right)^n`,
+                checkSpec:{type:"number", value, label:"L", tol:2e-4},
+                answerTex:`e^{${a}}`,
+                hint:"Используйте классический предел (1+u_n)^{1/u_n} -> e.",
+                idea:"Представьте выражение как ((1+a/n)^{n/a})^a.",
+                solutionLines:[
+                    `\\left(1+\\frac{${a}}{n}\\right)^n = \\left[\\left(1+\\frac{${a}}{n}\\right)^{\\frac{n}{${a}}}\\right]^{${a}}`,
+                    "",
+                    `\\left(1+\\frac{${a}}{n}\\right)^{\\frac{n}{${a}}} \\to e`,
+                    "",
+                    `L = e^{${a}}`
+                ]
+            }
+        }
+        if(variant==="expScaled"){
+            const a = U.pick([-2,-1,1,2,3])
+            const k = U.rand(2,5)
+            const power = a*k
+            const value = Math.exp(power)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(1+\\frac{${a}}{n}\\right)^{${k}n}`,
+                checkSpec:{type:"number", value, label:"L", tol:2e-4},
+                answerTex:`e^{${power}}`,
+                hint:"Вынесите коэффициент у n в показателе и примените классический предел.",
+                idea:"Это тот же предел (1+a/n)^n, но возведённый в степень k.",
+                solutionLines:[
+                    `\\left(1+\\frac{${a}}{n}\\right)^{${k}n} = \\left[\\left(1+\\frac{${a}}{n}\\right)^n\\right]^{${k}}`,
+                    "",
+                    `\\left(1+\\frac{${a}}{n}\\right)^n \\to e^{${a}}`,
+                    "",
+                    `L = \\left(e^{${a}}\\right)^{${k}} = e^{${power}}`
+                ]
+            }
+        }
+        if(variant==="ratioPower"){
+            let a = U.rand(-4,4), b = U.rand(-4,4)
+            while(a===b) b = U.rand(-4,4)
+            const value = Math.exp(a-b)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\left(\\frac{n${this.sign(a)}}{n${this.sign(b)}}\\right)^n`,
+                checkSpec:{type:"number", value, label:"L", tol:3e-4},
+                answerTex:`e^{${a-b}}`,
+                hint:"Представьте дробь как 1 + (a-b)/(n+b).",
+                idea:"Используется эквивалентность (1+u_n)^n -> e^{\\lim nu_n}.",
+                solutionLines:[
+                    `\\frac{n${this.sign(a)}}{n${this.sign(b)}} = 1 + \\frac{${a-b}}{n${this.sign(b)}}`,
+                    "",
+                    `\\left(1 + \\frac{${a-b}}{n${this.sign(b)}}\\right)^n \\to e^{${a-b}}`,
+                    "",
+                    `L = e^{${a-b}}`
+                ]
+            }
+        }
+        if(variant==="nLnOnePlus"){
+            const a = U.pick([1,2,3,4,5,-1,-2,-3])
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty} n\\ln\\left(1+\\frac{${a}}{n}\\right)`,
+                checkSpec:{type:"number", value:a, label:"L", tol:1e-5},
+                answerTex:String(a),
+                hint:"Положите u_n = a/n и используйте ln(1+u) ~ u.",
+                idea:"Произведение n * ln(1+a/n) сводится к a * ln(1+u)/u.",
+                solutionLines:[
+                    `n\\ln\\left(1+\\frac{${a}}{n}\\right) = ${a}\\cdot\\frac{\\ln\\left(1+\\frac{${a}}{n}\\right)}{\\frac{${a}}{n}}`,
+                    "",
+                    `\\frac{${a}}{n}\\to0,\\quad \\frac{\\ln(1+u)}{u}\\to1`,
+                    "",
+                    `L = ${a}`
+                ]
+            }
+        }
+        if(variant==="lnOverN"){
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\frac{\\ln n}{n}`,
+                checkSpec:{type:"number", value:0, label:"L", tol:1e-8},
+                answerTex:"0",
+                hint:"Логарифм растёт медленнее линейной функции.",
+                idea:"Можно применить правило Лопиталя к функции ln x / x при x->∞.",
+                solutionLines:[
+                    `\\lim_{x\\to\\infty}\\frac{\\ln x}{x} \\stackrel{\\text{Лопиталь}}{=} \\lim_{x\\to\\infty}\\frac{1/x}{1}`,
+                    "",
+                    `= \\lim_{x\\to\\infty}\\frac{1}{x} = 0`,
+                    "",
+                    "L = 0"
+                ]
+            }
+        }
+        if(variant==="nthRootPoly"){
+            const a = U.rand(1,8), b = U.rand(-20,20)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\sqrt[n]{${a}n${this.sign(b)}}`,
+                checkSpec:{type:"number", value:1, label:"L", tol:1e-6},
+                answerTex:"1",
+                hint:"Возьмите логарифм или представьте как exp((ln(an+b))/n).",
+                idea:"Показатель 1/n стремится к нулю, а основание растёт умеренно.",
+                solutionLines:[
+                    `\\sqrt[n]{${a}n${this.sign(b)}} = \\exp\\left(\\frac{\\ln(${a}n${this.sign(b)})}{n}\\right)`,
+                    "",
+                    `\\frac{\\ln(${a}n${this.sign(b)})}{n}\\to0`,
+                    "",
+                    "L = e^0 = 1"
+                ]
+            }
+        }
+        if(variant==="geomWithN"){
+            const q = U.pick([2,3,4,5])
+            const base = q/(q+1)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty} n\\left(\\frac{${q}}{${q+1}}\\right)^n`,
+                checkSpec:{type:"number", value:0, label:"L", tol:1e-8},
+                answerTex:"0",
+                hint:"Сравните экспоненциальное убывание q^n с линейным ростом n.",
+                idea:"Геометрический множитель с |q/(q+1)|<1 убывает быстрее любого многочлена.",
+                solutionLines:[
+                    `\\left|\\frac{${q}}{${q+1}}\\right| < 1`,
+                    "",
+                    `\\left(\\frac{${q}}{${q+1}}\\right)^n \\to 0\\quad \\text{быстрее, чем растёт } n`,
+                    "",
+                    `L = 0`
+                ]
+            }
+        }
+        if(variant==="arctanSeq"){
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\arctan n`,
+                checkSpec:{type:"number", value:Math.PI/2, label:"L", tol:1e-6},
+                answerTex:"\\frac{\\pi}{2}",
+                hint:"Используйте монотонность arctan и её горизонтальную асимптоту.",
+                idea:"При n->∞ аргумент растёт без границ, а arctan стремится к π/2.",
+                solutionLines:[
+                    "n\\to\\infty \\Rightarrow n \\text{ неограниченно возрастает}",
+                    "",
+                    "\\arctan t \\to \\frac{\\pi}{2}\\quad \\text{при } t\\to\\infty",
+                    "",
+                    "L = \\frac{\\pi}{2}"
+                ]
+            }
+        }
+        if(variant==="rootOnePlus"){
+            const a = U.rand(1,12)
+            return {
+                title:"Вычислите предел последовательности:",
+                tex:`\\lim_{n\\to\\infty}\\sqrt[n]{1+\\frac{${a}}{n}}`,
+                checkSpec:{type:"number", value:1, label:"L", tol:1e-8},
+                answerTex:"1",
+                hint:"Представьте корень как степень и используйте ln(1+u)~u.",
+                idea:"Показатель 1/n стремится к нулю, поэтому выражение стремится к e^0.",
+                solutionLines:[
+                    `\\sqrt[n]{1+\\frac{${a}}{n}} = \\exp\\left(\\frac{\\ln\\left(1+\\frac{${a}}{n}\\right)}{n}\\right)`,
+                    "",
+                    `\\ln\\left(1+\\frac{${a}}{n}\\right) \\sim \\frac{${a}}{n} \\Rightarrow \\frac{\\ln\\left(1+\\frac{${a}}{n}\\right)}{n} \\to 0`,
+                    "",
+                    "L = e^0 = 1"
+                ]
+            }
+        }
         if(variant==="nOverN"){
             const k = U.rand(-20,20), m = U.rand(-20,20)
             return {
@@ -1365,7 +1536,11 @@ const CalcGen = {
         }
     },
     functionTask(){
-        const variant = U.pick(["diffsq","diffcube","sinRatio","cosRatio","rootAtA","ratioInf","ln1x","exp1x"])
+        const variant = U.pick([
+            "diffsq","diffcube","sinRatio","cosRatio","rootAtA","ratioInf","ln1x","exp1x",
+            "sinSinRatio","tanRatio","lnRatio","powAtZero","expBase",
+            "sqrtOnePlus","arctanRatio","arcsinRatio"
+        ])
         if(variant==="diffsq"){
             const a = U.rand(-12,12)
             const answer = 2*a
@@ -1423,6 +1598,44 @@ const CalcGen = {
                 ]
             }
         }
+        if(variant==="sinSinRatio"){
+            const k = U.rand(1,12), m = U.rand(1,12)
+            const answer = k/m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\sin(${k}x)}{\\sin(${m}x)}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Разделите числитель и знаменатель на x и примените sin(u)/u.",
+                idea:"Это отношение двух табличных пределов.",
+                solutionLines:[
+                    `\\frac{\\sin(${k}x)}{\\sin(${m}x)} = \\frac{\\sin(${k}x)}{${k}x}\\cdot\\frac{${k}}{${m}}\\cdot\\frac{${m}x}{\\sin(${m}x)}`,
+                    "",
+                    "\\lim_{x\\to0}\\frac{\\sin(\\alpha x)}{\\alpha x}=1",
+                    "",
+                    `L = \\frac{${k}}{${m}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="tanRatio"){
+            const k = U.rand(1,10), m = U.rand(1,10)
+            const answer = k/m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\tan(${k}x)}{${m}x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Используйте предел tan(u)/u -> 1 при u->0.",
+                idea:"Разложите как (k/m) * tan(kx)/(kx).",
+                solutionLines:[
+                    `\\frac{\\tan(${k}x)}{${m}x} = \\frac{${k}}{${m}}\\cdot\\frac{\\tan(${k}x)}{${k}x}`,
+                    "",
+                    "\\lim_{u\\to0}\\frac{\\tan u}{u}=1",
+                    "",
+                    `L = \\frac{${k}}{${m}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
         if(variant==="cosRatio"){
             const k = U.rand(1,10), m = U.rand(1,9)
             const answer = (k*k)/(2*m)
@@ -1439,6 +1652,104 @@ const CalcGen = {
                     "u = kx,\\ u\\to0:\\quad \\lim_{u\\to0}\\frac{1-\\cos u}{u^2}=\\frac12",
                     "",
                     `L = \\frac{${k*k}}{${m}}\\cdot\\frac12 = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="lnRatio"){
+            let a = U.pick([1,2,3,4,-1,-2,-3])
+            let b = U.pick([1,2,3,4,-1,-2,-3])
+            while(a===b) b = U.pick([1,2,3,4,-1,-2,-3])
+            const answer = a/b
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\ln(1+${a}x)}{\\ln(1+${b}x)}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Для малого x используйте ln(1+tx) ~ tx.",
+                idea:"Отношение логарифмов сводится к отношению линейных членов.",
+                solutionLines:[
+                    `\\ln(1+${a}x) \\sim ${a}x,\\quad \\ln(1+${b}x) \\sim ${b}x`,
+                    "",
+                    `\\frac{\\ln(1+${a}x)}{\\ln(1+${b}x)} \\sim \\frac{${a}x}{${b}x}`,
+                    "",
+                    `L = \\frac{${a}}{${b}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="powAtZero"){
+            const m = U.pick([-4,-3,-2,-1,1,2,3,4])
+            const p = U.rand(2,5)
+            const answer = p*m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{(1${m>=0?`+${m}`:m}x)^{${p}}-1}{x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:String(answer),
+                hint:"Раскройте по формуле бинома до линейного члена.",
+                idea:"При x->0 влияют только члены до первого порядка.",
+                solutionLines:[
+                    `(1${m>=0?`+${m}`:m}x)^{${p}} = 1 + ${p*m}x + o(x)`,
+                    "",
+                    `\\frac{(1${m>=0?`+${m}`:m}x)^{${p}}-1}{x} = ${p*m} + o(1)`,
+                    "",
+                    `L = ${answer}`
+                ]
+            }
+        }
+        if(variant==="sqrtOnePlus"){
+            const a = U.pick([-8,-6,-4,-3,-2,-1,1,2,3,4,6,8])
+            const answer = a/2
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\sqrt{1${a>=0?`+${a}`:a}x}-1}{x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Умножьте и разделите на сопряжённое выражение.",
+                idea:"После рационализации числителя остаётся табличный предел.",
+                solutionLines:[
+                    `\\frac{\\sqrt{1${a>=0?`+${a}`:a}x}-1}{x}\\cdot\\frac{\\sqrt{1${a>=0?`+${a}`:a}x}+1}{\\sqrt{1${a>=0?`+${a}`:a}x}+1}`,
+                    "",
+                    `= \\frac{${a}}{\\sqrt{1${a>=0?`+${a}`:a}x}+1}`,
+                    "",
+                    `L = \\frac{${a}}{2} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="arctanRatio"){
+            const k = U.rand(1,9), m = U.rand(1,9)
+            const answer = k/m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\arctan(${k}x)}{${m}x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Используйте предел arctan(u)/u -> 1 при u->0.",
+                idea:"Сведение к табличному пределу через множитель k/m.",
+                solutionLines:[
+                    `\\frac{\\arctan(${k}x)}{${m}x} = \\frac{${k}}{${m}}\\cdot\\frac{\\arctan(${k}x)}{${k}x}`,
+                    "",
+                    "\\lim_{u\\to0}\\frac{\\arctan u}{u}=1",
+                    "",
+                    `L = \\frac{${k}}{${m}} = ${toFracTex(answer)}`
+                ]
+            }
+        }
+        if(variant==="arcsinRatio"){
+            const k = U.rand(1,8), m = U.rand(1,8)
+            const answer = k/m
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{\\arcsin(${k}x)}{${m}x}`,
+                checkSpec:{type:"number", value:answer, label:"L", tol:1e-6},
+                answerTex:toFracTex(answer),
+                hint:"Используйте предел arcsin(u)/u -> 1 при u->0.",
+                idea:"Стандартная замена u=kx сводит задачу к табличному пределу.",
+                solutionLines:[
+                    `\\frac{\\arcsin(${k}x)}{${m}x} = \\frac{${k}}{${m}}\\cdot\\frac{\\arcsin(${k}x)}{${k}x}`,
+                    "",
+                    "\\lim_{u\\to0}\\frac{\\arcsin u}{u}=1",
+                    "",
+                    `L = \\frac{${k}}{${m}} = ${toFracTex(answer)}`
                 ]
             }
         }
@@ -1459,6 +1770,27 @@ const CalcGen = {
                     `= \\frac{x+${h}-(${a+h})}{(x-${a})(\\sqrt{x+${h}}+\\sqrt{${a+h}})} = \\frac{1}{\\sqrt{x+${h}}+\\sqrt{${a+h}}}`,
                     "",
                     `L = \\frac{1}{2\\sqrt{${a+h}}}`
+                ]
+            }
+        }
+        if(variant==="expBase"){
+            const base = U.pick([2,3,5,10])
+            const value = Math.log(base)
+            return {
+                title:"Вычислите предел функции:",
+                tex:`\\lim_{x\\to0}\\frac{${base}^{x}-1}{x}`,
+                checkSpec:{type:"number", value, label:"L", tol:1e-5},
+                answerTex:`\\ln ${base}`,
+                hint:"Представьте ${base}^x как e^{x\\ln ${base}}.",
+                idea:"Сводим задачу к табличному пределу (e^u-1)/u.",
+                solutionLines:[
+                    `${base}^x = e^{x\\ln ${base}}`,
+                    "",
+                    `\\frac{${base}^{x}-1}{x} = \\ln ${base}\\cdot\\frac{e^{x\\ln ${base}}-1}{x\\ln ${base}}`,
+                    "",
+                    "\\lim_{u\\to0}\\frac{e^u-1}{u}=1",
+                    "",
+                    `L = \\ln ${base}`
                 ]
             }
         }
@@ -1572,6 +1904,78 @@ const LinalgGen = {
         return coef
             ? `R_{${target+1}} \\leftarrow R_{${target+1}} + ${coef}R_{${pivot+1}}`
             : `R_{${target+1}} \\leftarrow R_{${target+1}} + R_{${pivot+1}}`
+    },
+    boundsBySize(n){
+        if(n===2) return {maxDen:14, maxNum:60, maxAbs:5, maxDet:90}
+        if(n===3) return {maxDen:16, maxNum:80, maxAbs:4, maxDet:100}
+        if(n===4) return {maxDen:14, maxNum:70, maxAbs:2, maxDet:70}
+        return {maxDen:12, maxNum:60, maxAbs:2, maxDet:55}
+    },
+    isFriendlySteps(steps, n){
+        const text = Array.isArray(steps) ? steps.join(" ") : ""
+        if(/\d+\.\d+/.test(text)) return false
+        const b = this.boundsBySize(n || 3)
+        const fracRe = /(-?)\\frac\{(\d+)\}\{(\d+)\}/g
+        let m = null
+        while((m = fracRe.exec(text))!==null){
+            const num = Number(m[2])
+            const den = Number(m[3])
+            if(den > b.maxDen) return false
+            if(num > b.maxNum) return false
+        }
+        const intRe = /(^|[^\d])(-?\d{3,})(?=($|[^\d]))/g
+        while((m = intRe.exec(text))!==null){
+            const v = Math.abs(Number(m[2]))
+            if(v > b.maxNum) return false
+        }
+        return true
+    },
+    identity(n){
+        const out = []
+        for(let i=0;i<n;i++){
+            const row = new Array(n).fill(0)
+            row[i] = 1
+            out.push(row)
+        }
+        return out
+    },
+    multiplyMatrices(A, B){
+        const n = A.length
+        const m = B[0].length
+        const k = B.length
+        const out = Array.from({length:n}, ()=>Array(m).fill(0))
+        for(let i=0;i<n;i++){
+            for(let j=0;j<m;j++){
+                let s = 0
+                for(let t=0;t<k;t++) s += A[i][t]*B[t][j]
+                out[i][j] = this.clean(s)
+            }
+        }
+        return out
+    },
+    friendlyStructuredMatrix(n, maxCoef=2){
+        const lower = this.identity(n)
+        const upper = this.identity(n)
+        for(let i=1;i<n;i++){
+            for(let j=0;j<i;j++){
+                lower[i][j] = U.rand(-maxCoef,maxCoef)
+            }
+        }
+        for(let i=0;i<n;i++){
+            for(let j=i+1;j<n;j++){
+                upper[i][j] = U.rand(-maxCoef,maxCoef)
+            }
+        }
+        let m = this.multiplyMatrices(lower, upper)
+        if(U.chance(0.5)){
+            const i = U.rand(0,n-1), j = U.rand(0,n-1)
+            if(i!==j){
+                const tmp = m[i]
+                m[i] = m[j]
+                m[j] = tmp
+            }
+        }
+        return m.map((row)=>row.map((v)=>this.clean(v)))
     },
     resolveSize(sizePref){
         const n = Number(sizePref)
@@ -1719,11 +2123,15 @@ const LinalgGen = {
             if(Math.abs(det)>maxDet) continue
             return {m, det}
         }
-        let fallback = this.randomMatrix(n,n,maxAbs)
-        while(Math.abs(this.detByElimination(fallback))<this.eps){
-            fallback = this.randomMatrix(n,n,maxAbs)
+        for(let attempt=0; attempt<400; attempt++){
+            const fallback = this.friendlyStructuredMatrix(n, Math.max(1, Math.min(2, maxAbs)))
+            const det = this.detByElimination(fallback)
+            if(Math.abs(det)<this.eps) continue
+            if(Math.abs(det)>Math.max(maxDet*2, 120)) continue
+            return {m:fallback, det}
         }
-        return {m:fallback, det:this.detByElimination(fallback)}
+        const id = this.identity(n)
+        return {m:id, det:1}
     },
     matrixFracTex(m){
         const rows = m.map((row)=>row.map((v)=>toFracTex(this.clean(v))).join(" & ")).join("\\\\")
@@ -1958,45 +2366,90 @@ const LinalgGen = {
     },
     determinantTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
-        const maxAbs = n>=4 ? 4 : 6
-        const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 200 : 260)
-        const detail = n===3 ? this.determinantByMinorsDetailed3(pack.m) : this.determinantDetailed(pack.m)
-        const helpText = n===3
-            ? "Используем разложение по минорам первой строки и объясняем каждый минор и знак кофактора."
-            : "Используйте метод Гаусса: приводим к верхнетреугольному виду и считаем произведение диагонали."
-        const hintText = n===3
-            ? "В 3x3 удобно разложить по строке/столбцу: для каждого элемента вычёркиваем его строку и столбец."
-            : "Сделайте зануление под главной диагональю элементарными преобразованиями строк."
+        const b = this.boundsBySize(n)
+        for(let attempt=0; attempt<280; attempt++){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, b.maxAbs, b.maxDet)
+            const detail = n===3 ? this.determinantByMinorsDetailed3(pack.m) : this.determinantDetailed(pack.m)
+            if(!this.isFriendlySteps(detail.steps, n)) continue
+            const helpText = n===3
+                ? "Используем разложение по минорам первой строки и объясняем каждый минор и знак кофактора."
+                : "Используйте метод Гаусса: приводим к верхнетреугольному виду и считаем произведение диагонали."
+            const hintText = n===3
+                ? "В 3x3 удобно разложить по строке/столбцу: для каждого элемента вычёркиваем его строку и столбец."
+                : "Сделайте зануление под главной диагональю элементарными преобразованиями строк."
+            return {
+                title:"Вычислите определитель:",
+                tex:`\\det\\left(${matrixToTex(pack.m)}\\right)`,
+                checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
+                answerTex:toFracTex(detail.det),
+                help:helpText,
+                hint:hintText,
+                solutionLines:detail.steps
+            }
+        }
+        for(let attempt=0; attempt<520; attempt++){
+            const m = this.friendlyStructuredMatrix(n, Math.max(1, b.maxAbs-1))
+            const det = this.detByElimination(m)
+            if(Math.abs(det)<this.eps || Math.abs(det)>Math.max(90, b.maxDet*2)) continue
+            const detail = n===3 ? this.determinantByMinorsDetailed3(m) : this.determinantDetailed(m)
+            if(!this.isFriendlySteps(detail.steps, n)) continue
+            return {
+                title:"Вычислите определитель:",
+                tex:`\\det\\left(${matrixToTex(m)}\\right)`,
+                checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
+                answerTex:toFracTex(detail.det),
+                help:"Используйте выбранный метод вычисления определителя.",
+                hint:"Выполните последовательные преобразования и фиксируйте влияние каждого шага на det.",
+                solutionLines:detail.steps
+            }
+        }
+        const m = this.identity(n)
+        const detail = n===3 ? this.determinantByMinorsDetailed3(m) : this.determinantDetailed(m)
         return {
             title:"Вычислите определитель:",
-            tex:`\\det\\left(${matrixToTex(pack.m)}\\right)`,
+            tex:`\\det\\left(${matrixToTex(m)}\\right)`,
             checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
             answerTex:toFracTex(detail.det),
-            help:helpText,
-            hint:hintText,
+            help:"Используйте выбранный метод вычисления определителя.",
+            hint:"Выполните последовательные преобразования и фиксируйте влияние каждого шага на det.",
             solutionLines:detail.steps
         }
     },
     solveTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
-        const maxAbs = n>=4 ? 4 : 6
+        const bnd = this.boundsBySize(n)
+        const maxAbs = bnd.maxAbs
         let task = null
-        for(let attempt=0; attempt<200; attempt++){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 180 : 240)
+        for(let attempt=0; attempt<280; attempt++){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, Math.round(bnd.maxDet*1.1))
             const solution = Array.from({length:n}, ()=>U.rand(-5,5))
             const b = this.multiplyMatVec(pack.m, solution)
             const detail = this.solveLinearDetailed(pack.m, b)
             if(detail.singular) continue
             if(!this.vecNear(detail.solution, solution, 1e-5)) continue
+            if(!this.isFriendlySteps(detail.steps, n)) continue
             task = {A:pack.m, b, solution, detail}
             break
         }
         if(!task){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, 300)
-            const solution = Array.from({length:n}, ()=>U.rand(-4,4))
-            const b = this.multiplyMatVec(pack.m, solution)
-            const detail = this.solveLinearDetailed(pack.m, b)
-            task = {A:pack.m, b, solution, detail}
+            for(let attempt=0; attempt<620; attempt++){
+                const A = this.friendlyStructuredMatrix(n, Math.max(1, maxAbs-1))
+                const solution = Array.from({length:n}, ()=>U.rand(-4,4))
+                const b = this.multiplyMatVec(A, solution)
+                const detail = this.solveLinearDetailed(A, b)
+                if(detail.singular) continue
+                if(!this.vecNear(detail.solution, solution, 1e-5)) continue
+                if(!this.isFriendlySteps(detail.steps, n)) continue
+                task = {A, b, solution, detail}
+                break
+            }
+        }
+        if(!task){
+            const A = this.identity(n)
+            const solution = Array.from({length:n}, ()=>U.rand(-5,5))
+            const b = solution.slice()
+            const detail = this.solveLinearDetailed(A, b)
+            task = {A, b, solution, detail}
         }
         const labels = defaultVectorLabels(n)
         return {
@@ -2011,21 +2464,33 @@ const LinalgGen = {
     },
     inverseTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
-        const maxAbs = n>=4 ? 4 : 6
+        const bnd = this.boundsBySize(n)
+        const maxAbs = bnd.maxAbs
         let task = null
-        for(let attempt=0; attempt<220; attempt++){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 140 : 180)
+        for(let attempt=0; attempt<320; attempt++){
+            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, bnd.maxDet)
             const detail = this.inverseDetailed(pack.m)
             if(detail.singular) continue
             const maxEntry = Math.max(...detail.inverse.flat().map((v)=>Math.abs(v)))
-            if(maxEntry>50) continue
+            if(maxEntry>20) continue
+            if(!this.isFriendlySteps(detail.steps, n)) continue
             task = {A:pack.m, inv:detail.inverse, detail}
             break
         }
         if(!task){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, 220)
-            const detail = this.inverseDetailed(pack.m)
-            task = {A:pack.m, inv:detail.inverse, detail}
+            for(let attempt=0; attempt<620; attempt++){
+                const A = this.friendlyStructuredMatrix(n, Math.max(1, maxAbs-1))
+                const detail = this.inverseDetailed(A)
+                if(detail.singular) continue
+                if(!this.isFriendlySteps(detail.steps, n)) continue
+                task = {A, inv:detail.inverse, detail}
+                break
+            }
+        }
+        if(!task){
+            const A = this.identity(n)
+            const detail = this.inverseDetailed(A)
+            task = {A, inv:detail.inverse, detail}
         }
         return {
             title:"Найдите обратную матрицу:",
@@ -2421,17 +2886,26 @@ function didacticizeLines(lines, reasonText=""){
     }
 
     if(hasEnumerated){
-        out.push(...src)
+        for(let i=0;i<src.length;i++){
+            const line = src[i]
+            if(i>0 && isEnumeratedLine(line) && out.length && String(out[out.length-1] || "").trim()){
+                out.push("")
+            }
+            out.push(line)
+        }
         return out
     }
 
     let step = 1
-    for(const line of src){
+    for(let i=0;i<src.length;i++){
+        const line = src[i]
         if(!line.trim()){
             out.push("")
             continue
         }
         out.push(`Шаг ${step}. ${line.trim()}`)
+        const next = i+1<src.length ? String(src[i+1] || "") : ""
+        if(next.trim()) out.push("")
         step += 1
     }
     return out
