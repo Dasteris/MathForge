@@ -1911,6 +1911,27 @@ const LinalgGen = {
         if(n===4) return {maxDen:14, maxNum:70, maxAbs:2, maxDet:70}
         return {maxDen:12, maxNum:60, maxAbs:2, maxDet:55}
     },
+    friendlyCoefBySize(n){
+        if(n>=4) return 1
+        return 2
+    },
+    maxInverseEntryBySize(n){
+        if(n>=5) return 16
+        if(n===4) return 18
+        return 20
+    },
+    sampleMatrixForTask(n, bounds, preferFriendly=false){
+        const useFriendly = preferFriendly || n>=4 || U.chance(0.45)
+        if(useFriendly){
+            const coef = this.friendlyCoefBySize(n)
+            const m = this.friendlyStructuredMatrix(n, coef)
+            const det = this.detByElimination(m)
+            if(Math.abs(det)>=this.eps){
+                return {m, det}
+            }
+        }
+        return this.randomOrdinaryInvertibleMatrix(n, bounds.maxAbs, bounds.maxDet)
+    },
     isFriendlySteps(steps, n){
         const text = Array.isArray(steps) ? steps.join(" ") : ""
         if(/\d+\.\d+/.test(text)) return false
@@ -2367,8 +2388,10 @@ const LinalgGen = {
     determinantTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
         const b = this.boundsBySize(n)
-        for(let attempt=0; attempt<280; attempt++){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, b.maxAbs, b.maxDet)
+        for(let attempt=0; attempt<180; attempt++){
+            const pack = this.sampleMatrixForTask(n, b, n>=4)
+            if(Math.abs(pack.det)<this.eps) continue
+            if(Math.abs(pack.det)>Math.max(90, b.maxDet*2)) continue
             const detail = n===3 ? this.determinantByMinorsDetailed3(pack.m) : this.determinantDetailed(pack.m)
             if(!this.isFriendlySteps(detail.steps, n)) continue
             const helpText = n===3
@@ -2387,22 +2410,6 @@ const LinalgGen = {
                 solutionLines:detail.steps
             }
         }
-        for(let attempt=0; attempt<520; attempt++){
-            const m = this.friendlyStructuredMatrix(n, Math.max(1, b.maxAbs-1))
-            const det = this.detByElimination(m)
-            if(Math.abs(det)<this.eps || Math.abs(det)>Math.max(90, b.maxDet*2)) continue
-            const detail = n===3 ? this.determinantByMinorsDetailed3(m) : this.determinantDetailed(m)
-            if(!this.isFriendlySteps(detail.steps, n)) continue
-            return {
-                title:"Вычислите определитель:",
-                tex:`\\det\\left(${matrixToTex(m)}\\right)`,
-                checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
-                answerTex:toFracTex(detail.det),
-                help:"Используйте выбранный метод вычисления определителя.",
-                hint:"Выполните последовательные преобразования и фиксируйте влияние каждого шага на det.",
-                solutionLines:detail.steps
-            }
-        }
         const m = this.identity(n)
         const detail = n===3 ? this.determinantByMinorsDetailed3(m) : this.determinantDetailed(m)
         return {
@@ -2418,10 +2425,9 @@ const LinalgGen = {
     solveTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
         const bnd = this.boundsBySize(n)
-        const maxAbs = bnd.maxAbs
         let task = null
-        for(let attempt=0; attempt<280; attempt++){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, Math.round(bnd.maxDet*1.1))
+        for(let attempt=0; attempt<220; attempt++){
+            const pack = this.sampleMatrixForTask(n, bnd, n>=4)
             const solution = Array.from({length:n}, ()=>U.rand(-5,5))
             const b = this.multiplyMatVec(pack.m, solution)
             const detail = this.solveLinearDetailed(pack.m, b)
@@ -2430,19 +2436,6 @@ const LinalgGen = {
             if(!this.isFriendlySteps(detail.steps, n)) continue
             task = {A:pack.m, b, solution, detail}
             break
-        }
-        if(!task){
-            for(let attempt=0; attempt<620; attempt++){
-                const A = this.friendlyStructuredMatrix(n, Math.max(1, maxAbs-1))
-                const solution = Array.from({length:n}, ()=>U.rand(-4,4))
-                const b = this.multiplyMatVec(A, solution)
-                const detail = this.solveLinearDetailed(A, b)
-                if(detail.singular) continue
-                if(!this.vecNear(detail.solution, solution, 1e-5)) continue
-                if(!this.isFriendlySteps(detail.steps, n)) continue
-                task = {A, b, solution, detail}
-                break
-            }
         }
         if(!task){
             const A = this.identity(n)
@@ -2465,27 +2458,17 @@ const LinalgGen = {
     inverseTask(sizePref="auto"){
         const n = this.resolveSize(sizePref)
         const bnd = this.boundsBySize(n)
-        const maxAbs = bnd.maxAbs
+        const maxEntryAllowed = this.maxInverseEntryBySize(n)
         let task = null
-        for(let attempt=0; attempt<320; attempt++){
-            const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, bnd.maxDet)
+        for(let attempt=0; attempt<220; attempt++){
+            const pack = this.sampleMatrixForTask(n, bnd, n>=4)
             const detail = this.inverseDetailed(pack.m)
             if(detail.singular) continue
             const maxEntry = Math.max(...detail.inverse.flat().map((v)=>Math.abs(v)))
-            if(maxEntry>20) continue
+            if(maxEntry>maxEntryAllowed) continue
             if(!this.isFriendlySteps(detail.steps, n)) continue
             task = {A:pack.m, inv:detail.inverse, detail}
             break
-        }
-        if(!task){
-            for(let attempt=0; attempt<620; attempt++){
-                const A = this.friendlyStructuredMatrix(n, Math.max(1, maxAbs-1))
-                const detail = this.inverseDetailed(A)
-                if(detail.singular) continue
-                if(!this.isFriendlySteps(detail.steps, n)) continue
-                task = {A, inv:detail.inverse, detail}
-                break
-            }
         }
         if(!task){
             const A = this.identity(n)
