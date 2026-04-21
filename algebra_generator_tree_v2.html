@@ -1987,7 +1987,32 @@ const LinalgGen = {
                 upper[i][j] = U.rand(-maxCoef,maxCoef)
             }
         }
-        let m = this.multiplyMatrices(lower, upper)
+        const scaleDiag = this.identity(n)
+        for(let i=0;i<n;i++){
+            scaleDiag[i][i] = U.pick([-2,-1,1,2])
+        }
+
+        let m = this.multiplyMatrices(this.multiplyMatrices(lower, scaleDiag), upper)
+
+        if(n>=4 && U.chance(0.55)){
+            let r1 = U.rand(0,n-1)
+            let r2 = U.rand(0,n-1)
+            while(r2===r1) r2 = U.rand(0,n-1)
+            const k = U.chance(0.1) ? U.pick([-2,2]) : U.pick([-1,1])
+            for(let c=0;c<n;c++){
+                m[r1][c] = this.clean(m[r1][c] + k*m[r2][c])
+            }
+        }
+        if(n>=5 && U.chance(0.2)){
+            let c1 = U.rand(0,n-1)
+            let c2 = U.rand(0,n-1)
+            while(c2===c1) c2 = U.rand(0,n-1)
+            const k = U.pick([-1,1])
+            for(let r=0;r<n;r++){
+                m[r][c1] = this.clean(m[r][c1] + k*m[r][c2])
+            }
+        }
+
         if(U.chance(0.5)){
             const i = U.rand(0,n-1), j = U.rand(0,n-1)
             if(i!==j){
