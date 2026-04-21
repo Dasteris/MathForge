@@ -1586,6 +1586,65 @@ const LinalgGen = {
              - m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])
              + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0])
     },
+    minorMatrix(matrix, row, col){
+        const out = []
+        for(let i=0; i<matrix.length; i++){
+            if(i===row) continue
+            const next = []
+            for(let j=0; j<matrix[i].length; j++){
+                if(j===col) continue
+                next.push(matrix[i][j])
+            }
+            out.push(next)
+        }
+        return out
+    },
+    determinantByMinorsDetailed3(matrix){
+        const a11 = this.clean(matrix[0][0])
+        const a12 = this.clean(matrix[0][1])
+        const a13 = this.clean(matrix[0][2])
+
+        const m11Mat = this.minorMatrix(matrix, 0, 0)
+        const m12Mat = this.minorMatrix(matrix, 0, 1)
+        const m13Mat = this.minorMatrix(matrix, 0, 2)
+
+        const m11 = this.clean(this.det2(m11Mat))
+        const m12 = this.clean(this.det2(m12Mat))
+        const m13 = this.clean(this.det2(m13Mat))
+
+        const c11 = m11
+        const c12 = this.clean(-m12)
+        const c13 = m13
+
+        const t1 = this.clean(a11*c11)
+        const t2 = this.clean(a12*c12)
+        const t3 = this.clean(a13*c13)
+        const det = this.clean(t1+t2+t3)
+
+        const steps = [
+            "Для матрицы 3x3 берём разложение по первой строке: так нужно посчитать только три минора второго порядка.",
+            `A = ${this.matrixFracTex(matrix)}`,
+            "",
+            "Берём минор M_{11}: вычёркиваем 1-ю строку и 1-й столбец.",
+            `M_{11} = \\det\\left(${matrixToTex(m11Mat)}\\right) = ${toFracTex(m11)}`,
+            "Почему так: минор — это определитель оставшейся подматрицы после вычёркивания строки и столбца элемента.",
+            "",
+            "Берём минор M_{12}: вычёркиваем 1-ю строку и 2-й столбец.",
+            `M_{12} = \\det\\left(${matrixToTex(m12Mat)}\\right) = ${toFracTex(m12)}`,
+            "Для второго элемента первой строки знак в кофакторе отрицательный (шахматный знак).",
+            `C_{12} = -M_{12} = ${toFracTex(c12)}`,
+            "",
+            "Берём минор M_{13}: вычёркиваем 1-ю строку и 3-й столбец.",
+            `M_{13} = \\det\\left(${matrixToTex(m13Mat)}\\right) = ${toFracTex(m13)}`,
+            `C_{11}=M_{11}=${toFracTex(c11)},\\quad C_{13}=M_{13}=${toFracTex(c13)}`,
+            "",
+            "Собираем определитель по формуле разложения по первой строке:",
+            "\\det A = a_{11}C_{11}+a_{12}C_{12}+a_{13}C_{13}",
+            `= ${toFracTex(a11)}\\cdot${toFracTex(c11)} + ${toFracTex(a12)}\\cdot${toFracTex(c12)} + ${toFracTex(a13)}\\cdot${toFracTex(c13)}`,
+            `= ${toFracTex(t1)} ${t2>=0 ? "+" : "-"} ${toFracTex(Math.abs(t2))} ${t3>=0 ? "+" : "-"} ${toFracTex(Math.abs(t3))} = ${toFracTex(det)}`
+        ]
+        return {det, steps}
+    },
     randomMatrix(rows, cols, maxAbs=6){
         const m = []
         for(let r=0;r<rows;r++){
@@ -1901,14 +1960,20 @@ const LinalgGen = {
         const n = this.resolveSize(sizePref)
         const maxAbs = n>=4 ? 4 : 6
         const pack = this.randomOrdinaryInvertibleMatrix(n, maxAbs, n===5 ? 200 : 260)
-        const detail = this.determinantDetailed(pack.m)
+        const detail = n===3 ? this.determinantByMinorsDetailed3(pack.m) : this.determinantDetailed(pack.m)
+        const helpText = n===3
+            ? "Используем разложение по минорам первой строки и объясняем каждый минор и знак кофактора."
+            : "Используйте метод Гаусса: приводим к верхнетреугольному виду и считаем произведение диагонали."
+        const hintText = n===3
+            ? "В 3x3 удобно разложить по строке/столбцу: для каждого элемента вычёркиваем его строку и столбец."
+            : "Сделайте зануление под главной диагональю элементарными преобразованиями строк."
         return {
             title:"Вычислите определитель:",
             tex:`\\det\\left(${matrixToTex(pack.m)}\\right)`,
             checkSpec:{type:"number", value:detail.det, label:"det A", tol:1e-8},
             answerTex:toFracTex(detail.det),
-            help:"Используйте метод Гаусса: приводим к верхнетреугольному виду и считаем произведение диагонали.",
-            hint:"Сделайте зануление под главной диагональю элементарными преобразованиями строк.",
+            help:helpText,
+            hint:hintText,
             solutionLines:detail.steps
         }
     },
@@ -2338,6 +2403,40 @@ function typesetById(elementId){
     window.MathJax.typesetPromise([output]).catch(()=>{})
 }
 
+function isEnumeratedLine(text){
+    return /^\s*(Шаг\s+\d+\.|\d+[.)])\s*/i.test(String(text || ""))
+}
+
+function didacticizeLines(lines, reasonText=""){
+    const src = Array.isArray(lines) ? lines.map((x)=>String(x ?? "")) : []
+    if(!src.length) return src
+
+    const hasEnumerated = src.some((line)=>isEnumeratedLine(line))
+    const hasReason = src.some((line)=>/^\s*Почему этот способ:/i.test(line))
+    const out = []
+    const reason = String(reasonText || "").trim()
+    if(reason && !hasReason){
+        out.push(`Почему этот способ: ${reason}`)
+        out.push("")
+    }
+
+    if(hasEnumerated){
+        out.push(...src)
+        return out
+    }
+
+    let step = 1
+    for(const line of src){
+        if(!line.trim()){
+            out.push("")
+            continue
+        }
+        out.push(`Шаг ${step}. ${line.trim()}`)
+        step += 1
+    }
+    return out
+}
+
 function renderSolutionSteps(steps){
     if(!Array.isArray(steps) || !steps.length) return "Решение не задано."
     return steps.map((line)=>{
@@ -2381,6 +2480,7 @@ function enrichCalcTask(task){
         lines.push(`L = ${task.answerTex}`)
         task.solutionLines = lines
     }
+    task.solutionLines = didacticizeLines(task.solutionLines, task.idea || task.hint || "")
     return task
 }
 
@@ -2440,6 +2540,7 @@ function enrichLinalgTask(task){
             }
         }
     }
+    task.solutionLines = didacticizeLines(task.solutionLines, task.idea || task.hint || "")
     return task
 }
 
@@ -2628,6 +2729,9 @@ function generate(){
         task = generateTask(level, forcedType, mode)
         task.mode = mode
         task.checkSpec = buildSchoolCheckSpec(task)
+        if(task.solution && Array.isArray(task.solution.lines)){
+            task.solution.lines = didacticizeLines(task.solution.lines, task.idea || task.hint || "")
+        }
         const needsCheckable = task.type==="equation" || forcedType==="equation"
         if(!needsCheckable || task.checkSpec.type!=="none") break
     }
