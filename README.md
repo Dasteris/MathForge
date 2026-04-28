@@ -48,7 +48,7 @@
 Откройте файл в браузере:
 
 ```text
-algebra_generator_tree_v2.html
+index.html
 ```
 
 Дополнительная установка не нужна.
@@ -238,7 +238,7 @@ Validation
 
 ```text
 .
-├── algebra_generator_tree_v2.html
+├── index.html
 ├── tests/
 │   └── generator.smoke.test.js
 └── README.md

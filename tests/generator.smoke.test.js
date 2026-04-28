@@ -22,7 +22,7 @@ function seededMath(seed){
 }
 
 function loadRuntime(seed=123456789){
-  const htmlPath = path.resolve(__dirname, '..', 'algebra_generator_tree_v2.html')
+  const htmlPath = path.resolve(__dirname, '..', 'index.html')
   const html = fs.readFileSync(htmlPath, 'utf8')
   const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m)=>m[1])
   const appScript = scripts.find((s)=>s.includes('const U =') && s.includes('function generateTask'))
@@ -43,7 +43,7 @@ function loadRuntime(seed=123456789){
   }
   vm.createContext(context)
   const exportCode = `\n;globalThis.__exports={generateTask,buildSchoolCheckSpec,checkBySpec,CalcGen,LinalgGen,Solver,Templates,Print,normalizeSignArtifacts,renderSolutionSteps}`
-  vm.runInContext(appScript + exportCode, context, {filename:'algebra_generator_tree_v2.html'})
+  vm.runInContext(appScript + exportCode, context, {filename:'index.html'})
   return context.__exports
 }
 
