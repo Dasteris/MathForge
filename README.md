@@ -63,7 +63,7 @@
 <table>
   <tr>
     <td width="58%">
-      <img src="docs/images/main-screen.png" alt="Главный экран приложения">
+      <img src="docs/images/main-screen.svg" alt="Главный экран приложения">
     </td>
     <td width="42%">
       <strong>Быстрый старт</strong><br><br>
@@ -87,7 +87,7 @@
       ученик сам выбирает, насколько глубоко ему нужна помощь.
     </td>
     <td width="58%">
-      <img src="docs/images/learning-panel.png" alt="Панель подсказки, решения и ответа">
+      <img src="docs/images/learning-panel.svg" alt="Панель подсказки, решения и ответа">
     </td>
   </tr>
 </table>
@@ -151,19 +151,19 @@ index.html
 <table>
   <tr>
     <td width="33%">
-      <img src="docs/images/school-example.png" alt="Школьная математика">
+      <img src="docs/images/school-example.svg" alt="Школьная математика">
       <br>
       <strong>Школьная математика</strong><br>
       Уравнения, неравенства, тригонометрия, параметры и ЕГЭ-подобные сценарии.
     </td>
     <td width="33%">
-      <img src="docs/images/calculus-example.png" alt="Математический анализ">
+      <img src="docs/images/calculus-example.svg" alt="Математический анализ">
       <br>
       <strong>Математический анализ</strong><br>
       Пределы с подстановкой, эквивалентностями, рационализацией и классическими случаями.
     </td>
     <td width="33%">
-      <img src="docs/images/linalg-example.png" alt="Линейная алгебра">
+      <img src="docs/images/linalg-example.svg" alt="Линейная алгебра">
       <br>
       <strong>Линейная алгебра</strong><br>
       Матрицы, определители, системы `Ax = b` и пошаговые преобразования.
@@ -222,20 +222,22 @@ index.html
 Рекомендуемые файлы:
 
 ```text
-docs/images/main-screen.png
-docs/images/learning-panel.png
-docs/images/school-example.png
-docs/images/calculus-example.png
-docs/images/linalg-example.png
+docs/images/main-screen.svg
+docs/images/learning-panel.svg
+docs/images/school-example.svg
+docs/images/calculus-example.svg
+docs/images/linalg-example.svg
 ```
 
 Что лучше показать:
 
-- `main-screen.png`: общий экран с вкладками, задачей и полем ответа;
-- `learning-panel.png`: раскрытый блок подсказки, решения и ответа;
-- `school-example.png`: школьная задача с неравенством, тригонометрией или параметром;
-- `calculus-example.png`: предел с понятным пошаговым решением;
-- `linalg-example.png`: матрица `3x3` или `4x4` и фрагмент решения.
+- `main-screen.svg`: общий экран с вкладками, задачей и полем ответа;
+- `learning-panel.svg`: раскрытый блок подсказки, решения и ответа;
+- `school-example.svg`: школьная задача с неравенством, тригонометрией или параметром;
+- `calculus-example.svg`: предел с понятным пошаговым решением;
+- `linalg-example.svg`: матрица `3x3` или `4x4` и фрагмент решения.
+
+Сейчас в папке лежат SVG-заглушки, чтобы README выглядел цельно до финальных скриншотов. Когда появятся реальные изображения, можно заменить эти файлы или поменять ссылки на PNG.
 
 </details>
 

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="620" viewBox="0 0 980 620">
+  <rect width="980" height="620" rx="30" fill="#0b1020"/>
+  <rect x="36" y="36" width="908" height="548" rx="22" fill="#0d1328" stroke="#4d4a42"/>
+  <text x="70" y="92" fill="#ffffff" font-size="30" font-family="Inter, Arial" font-weight="900">Линейная алгебра</text>
+  <text x="70" y="128" fill="#b9c7ff" font-size="20" font-family="Inter, Arial" font-weight="800">Матричное уравнение Ax = b</text>
+  <text x="258" y="262" fill="#f7f8ff" font-size="36" font-family="Georgia, serif">A =</text>
+  <text x="340" y="212" fill="#f7f8ff" font-size="32" font-family="Georgia, serif">⎛  2   −2   −2  ⎞</text>
+  <text x="340" y="262" fill="#f7f8ff" font-size="32" font-family="Georgia, serif">⎜ −4    6    6  ⎟</text>
+  <text x="340" y="312" fill="#f7f8ff" font-size="32" font-family="Georgia, serif">⎝ −2   −2   −3  ⎠</text>
+  <text x="670" y="262" fill="#f7f8ff" font-size="36" font-family="Georgia, serif">x = ?</text>
+  <rect x="70" y="390" width="840" height="68" rx="14" fill="#111b38" stroke="#344984"/>
+  <text x="98" y="432" fill="#cfd9ff" font-size="22" font-family="Inter, Arial" font-weight="800">Решение: метод Гаусса с пояснением каждого преобразования.</text>
+  <rect x="70" y="486" width="250" height="54" rx="14" fill="#2f6fed" stroke="#83a3ff"/>
+  <text x="112" y="520" fill="#ffffff" font-size="21" font-family="Inter, Arial" font-weight="900">Проверить себя</text>
+</svg>
